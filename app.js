@@ -1845,16 +1845,18 @@
   async function bootApp() {
     mainEl.innerHTML = '<div class="loading-card">⏳ 正在載入 26 章 Markdown 講義與歷屆真題庫...</div>';
     try {
+      const bust = Date.now();
+      const noCache = { cache: 'no-store' };
       const [idxRes, cheatRes] = await Promise.all([
-        fetch('data/chapters_index.json'),
-        fetch('data/cheatsheet.html')
+        fetch(`data/chapters_index.json?v=${bust}`, noCache),
+        fetch(`data/cheatsheet.html?v=${bust}`, noCache)
       ]);
       const idxData = await idxRes.json();
       MEDIA = idxData.media || {};
       CHEATSHEET = await cheatRes.text();
 
       const mdTexts = await Promise.all(
-        idxData.chapters.map(meta => fetch(`chapters/${meta.id}.md`).then(r => r.text()))
+        idxData.chapters.map(meta => fetch(`chapters/${meta.id}.md?v=${bust}`, noCache).then(r => r.text()))
       );
       CHAPTERS = idxData.chapters.map((meta, i) => parseChapterMarkdown(mdTexts[i], meta));
       DAILY_QUEUE = buildDailyQueue();
@@ -1864,7 +1866,7 @@
       if (syncCfg.token && syncCfg.gistId) pullFromGist(true);
       else setSyncPill('☁️ 設定雲端同步', '');
 
-      const examRes = await fetch('data/exams.json');
+      const examRes = await fetch(`data/exams.json?v=${bust}`, noCache);
       EXAMS = await examRes.json();
       const subEl = document.getElementById('brand-sub-count');
       if (subEl) subEl.textContent = `26 章 Markdown 教材・21 屆 ${EXAMS.length.toLocaleString()} 題真題・雲端雙向同步`;
