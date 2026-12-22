@@ -471,3 +471,6 @@ body.focus-fullscreen .quiz-counter-bar { top: 8px; }
 .quiz-counter-pill { background: var(--primary-soft); color: #5b21b6; padding: 2px 10px; border-radius: 14px; }
 .quiz-counter-ok { color: var(--grn-tx); }
 .quiz-counter-total { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+/* Enlarged annotation hover tooltip images (x 4/3) */
+#anno-tooltip { max-width: min(1160px, 95vw); }
+#anno-tooltip .tt-imgs img { max-width: min(580px, 90vw); max-height: min(480px, 75vh); }
