@@ -432,3 +432,8 @@ body.focus-fullscreen #btn-exit-fullscreen { display: inline-flex; align-items: 
   text-align: center; padding: 48px 20px; color: var(--muted); font-size: 15px;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
 }
+/* Subtle alternate shade when two annotations or highlights are adjacent */
+.user-anno.alt-tint { border-bottom-color: #2563eb; background: rgba(37,99,235,0.10); }
+.user-anno.alt-tint:hover { background: rgba(37,99,235,0.22); }
+.user-hl.alt-tint { background: #fed7aa; }
+.user-hl.alt-tint:hover { background: #fdba74; }
