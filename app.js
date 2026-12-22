@@ -505,8 +505,9 @@
     const isRestToday = !!(state.restDays && state.restDays[todayStr]);
     const restCount = Object.keys(state.restDays || {}).filter(k => state.restDays[k]).length;
     const doneMap = state.dailyDone || {};
-    const doneCount = Object.keys(doneMap).filter(k => doneMap[k]).length;
-    const completedToday = Object.values(doneMap).includes(todayStr);
+    const activeIds = new Set(DAILY_QUEUE.map(t => t.id));
+    const doneCount = Object.keys(doneMap).filter(k => activeIds.has(k) && doneMap[k]).length;
+    const completedToday = Object.keys(doneMap).some(k => activeIds.has(k) && doneMap[k] === todayStr);
     const nextTaskIdx = DAILY_QUEUE.findIndex(t => !doneMap[t.id]);
     const curTask = nextTaskIdx !== -1 ? DAILY_QUEUE[nextTaskIdx] : null;
     const afterTask = (nextTaskIdx !== -1 && nextTaskIdx + 1 < DAILY_QUEUE.length) ? DAILY_QUEUE[nextTaskIdx + 1] : null;
@@ -655,16 +656,9 @@
     }).join('');
 
     return `
-      <div class="hero">
+      <div class="hero" style="padding:18px 22px;">
         <span class="hero-badge">中醫師二階國考・零基礎至 6 月中實戰通關系統</span>
-        <h1>每天 2 小時・三輪漸進式破關全書</h1>
-        <p>完整整合 26 個零基礎分章教材 × 105-2 至 115-1 共 ${EXAMS.length.toLocaleString()} 題歷屆真題 × 原版骨骼手法眼科圖譜 × 遮罩背誦與 GitHub Gist 全自動雲端雙向同步</p>
-        <div class="hero-btns">
-          <button class="btn-hp" data-goto="2">從第 1 章開始打底 →</button>
-          <button class="btn-hs" data-goto="28">🎯 進入近 5 年真題刷題艙</button>
-          <button class="btn-hs" data-goto="29">🔴 錯題本與紅黃燈衝刺</button>
-          <button class="btn-hs" data-goto="30">⚡ 考前最後一分鐘速記</button>
-        </div>
+        <h1 style="margin:6px 0 0;">每天 2 小時・三輪漸進式破關全書</h1>
       </div>
 
       ${missionHtml}
