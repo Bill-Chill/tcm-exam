@@ -1378,12 +1378,14 @@
       text: selInfo.text, prefix: selInfo.prefix, suffix: selInfo.suffix
     });
     window.getSelection().removeAllRanges();
+    refreshAdjacentTints();
     saveState(true);
   }
 
   function deleteHighlight(id) {
     unwrapHl(id);
     state.highlights = (state.highlights || []).filter(h => h.id !== id);
+    refreshAdjacentTints();
     saveState(true);
   }
 
@@ -1410,6 +1412,49 @@
     });
   }
 
+  function areSpansAdjacent(elA, elB) {
+    if (!elA || !elB) return false;
+    try {
+      const r = document.createRange();
+      r.setStartAfter(elA);
+      r.setEndBefore(elB);
+      const between = r.toString();
+      return between.length <= 2 && /^[\s、，。；：！？・｜,.;:]*$/.test(between);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function refreshAdjacentTints() {
+    [['.user-anno[data-anno-id]', 'annoId'], ['.user-hl[data-hl-id]', 'hlId']].forEach(([sel, key]) => {
+      document.querySelectorAll('.annotatable').forEach(container => {
+        const spans = Array.from(container.querySelectorAll(sel));
+        if (!spans.length) return;
+        const groups = [];
+        spans.forEach(sp => {
+          const id = sp.dataset[key];
+          if (!groups.length || groups[groups.length - 1].id !== id) {
+            groups.push({ id, spans: [sp] });
+          } else {
+            groups[groups.length - 1].spans.push(sp);
+          }
+        });
+        let prevAlt = false;
+        groups.forEach((g, idx) => {
+          let isAlt = false;
+          if (idx > 0) {
+            const prevG = groups[idx - 1];
+            const prevLast = prevG.spans[prevG.spans.length - 1];
+            const curFirst = g.spans[0];
+            if (areSpansAdjacent(prevLast, curFirst)) isAlt = !prevAlt;
+          }
+          prevAlt = isAlt;
+          g.spans.forEach(sp => sp.classList.toggle('alt-tint', isAlt));
+        });
+      });
+    });
+  }
+
   function restoreAnnotationsForActivePage() {
     document.querySelectorAll('.annotatable').forEach(container => {
       const pid = container.dataset.annoContainer;
@@ -1417,6 +1462,7 @@
       anchorListOnContainer(container, (state.highlights || []).filter(h => h.pageId === pid), 'user-hl', 'hlId');
       anchorListOnContainer(container, (state.annotations || []).filter(a => a.pageId === pid), 'user-anno', 'annoId');
     });
+    refreshAdjacentTints();
   }
 
   document.addEventListener('mouseup', e => {
@@ -1588,7 +1634,7 @@
       });
       window.getSelection().removeAllRanges();
     }
-    saveState(true); renderAnnoDrawer(); annoModal.classList.remove('open');
+    refreshAdjacentTints(); saveState(true); renderAnnoDrawer(); annoModal.classList.remove('open');
     return true;
   }
 
@@ -1629,6 +1675,7 @@
   function deleteAnno(id) {
     unwrapAnno(id);
     state.annotations = state.annotations.filter(x => x.id !== id);
+    refreshAdjacentTints();
     saveState(true); renderAnnoDrawer();
   }
   annoDelBtn.addEventListener('click', () => { if (editingId) { deleteAnno(editingId); annoModal.classList.remove('open'); } });
