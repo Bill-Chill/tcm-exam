@@ -828,7 +828,7 @@
           </div>
           <div class="mcq-meta-right">
             ${blockToolsHtml('mcq')}
-            ${showJump ? `<button class="btn-tool" data-goto="${jumpPage}">↩ 回對應講義</button>` : ''}
+
           </div>
         </div>
         <div class="mcq-stem">${stem}</div>
