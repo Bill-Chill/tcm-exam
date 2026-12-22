@@ -151,6 +151,7 @@
       restDays: {},      // { 'YYYY-MM-DD': true }
       highlights: [],    // [{ id, pageId, pageNum, text, prefix, suffix }]
       cardEdits: {},     // { 'intro:ch01' or 'card:c01-1': {...} }
+      studyTime: {},     // { chId: seconds }
       annotations: []
     };
   }
@@ -188,7 +189,7 @@
         round: 1,
         roundLabel: '第 1 輪｜零基礎打底',
         title: `${ch.num}｜${ch.title}`,
-        desc: `${ch.weight} — 讀完本章模板 A 卡片、開啟遮罩測驗自檢並做完章末 🔥 真題`,
+        desc: `⏱️ 建議 ${ch.est_min || 35} 分鐘內讀完 ｜ ${ch.weight} — 讀完本章卡片、遮罩自檢並做完章末 🔥 真題，超時直接標黃燈換下一章`,
         actionLabel: '🚀 前往閱讀本章',
         gotoPage: ch.page
       });
@@ -296,6 +297,10 @@
     merged.cardEdits = useRemoteNewer
       ? Object.assign({}, localSt.cardEdits || {}, remoteSt.cardEdits || {})
       : Object.assign({}, remoteSt.cardEdits || {}, localSt.cardEdits || {});
+    merged.studyTime = Object.assign({}, remoteSt.studyTime || {});
+    Object.keys(localSt.studyTime || {}).forEach(k => {
+      merged.studyTime[k] = Math.max(merged.studyTime[k] || 0, localSt.studyTime[k] || 0);
+    });
     // Merge highlights & annotations by id
     const hMap = new Map();
     (remoteSt.highlights || []).forEach(h => hMap.set(h.id, h));
@@ -587,6 +592,7 @@
           <div class="toc-top">
             <span class="badge-paper">${c.paper}</span>
             <span class="badge-stars">${c.stars}</span>
+            <span class="badge-time ${((state.studyTime && state.studyTime[c.id]) || 0) > (c.est_min || 35) * 60 ? 'over' : ''}">⏱️ 建議 ${c.est_min || 35} 分${((state.studyTime && state.studyTime[c.id]) || 0) >= 60 ? '｜已讀 ' + Math.floor(state.studyTime[c.id] / 60) + ' 分' : ''}</span>
             <span class="badge-day">📅 ${c.round1_day}</span>
           </div>
           <div class="toc-title" data-goto="${c.page}">${c.num}｜${c.title}</div>
@@ -713,14 +719,24 @@
     }
 
     const introText = (state.cardEdits && state.cardEdits['intro:' + ch.id]) || ch.zero_base_intro;
+    const estMin = ch.est_min || 35;
+    const spentSec = (state.studyTime && state.studyTime[ch.id]) || 0;
+    const isOver = spentSec > estMin * 60;
     return `
       <div class="ch-header">
         <div>
           <span class="badge-paper">${ch.paper}</span>
           <span class="badge-stars">${ch.stars}</span>
+          <span class="badge-time ${isOver ? 'over' : ''}">⏱️ 建議 ${estMin} 分鐘</span>
           <span style="font-size:12.5px;color:var(--muted);margin-left:6px;">${ch.weight} ｜ ${ch.round1_day}</span>
         </div>
-        <div>${lightButtonsHtml(ch.id)}</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div class="ch-timer-wrap">
+            <button class="ch-timer-pill ${isOver ? 'overtime' : ''}" id="ch-timer-pill" data-timer-ch="${ch.id}" data-timer-est="${estMin}" title="點擊暫停或繼續計時">${formatTimerText(spentSec, estMin, timerPaused)}</button>
+            <button class="ch-timer-reset" id="ch-timer-reset" data-reset-ch="${ch.id}" title="重置本章計時">↺</button>
+          </div>
+          ${lightButtonsHtml(ch.id)}
+        </div>
       </div>
 
       <div class="annotatable" data-anno-container="${ch.id}">
@@ -883,6 +899,71 @@
     `;
   }
 
+  // ==================== LIVE CHAPTER STUDY TIMER ====================
+  let timerInterval = null;
+  let timerPaused = false;
+  let timerTickSave = 0;
+
+  function formatTimerText(sec, estMin, paused) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    const mmss = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    if (paused) return `⏸️ ${mmss} / ${estMin}分`;
+    if (sec > estMin * 60) return `⚠️ ${mmss} / ${estMin}分・超時建議換下章`;
+    return `⏱️ ${mmss} / ${estMin}分`;
+  }
+
+  function startChapterTimerIfActive() {
+    clearInterval(timerInterval);
+    const p = state.currentPage || 1;
+    if (p < 2 || p > 27 || !CHAPTERS[p - 2]) return;
+    const ch = CHAPTERS[p - 2];
+    const estMin = ch.est_min || 35;
+    state.studyTime = state.studyTime || {};
+    timerInterval = setInterval(() => {
+      if (timerPaused || document.visibilityState !== 'visible') return;
+      state.studyTime[ch.id] = (state.studyTime[ch.id] || 0) + 1;
+      const sec = state.studyTime[ch.id];
+      const pill = document.getElementById('ch-timer-pill');
+      if (pill && pill.dataset.timerCh === ch.id) {
+        pill.textContent = formatTimerText(sec, estMin, false);
+        pill.classList.toggle('overtime', sec > estMin * 60);
+        pill.classList.remove('paused');
+      }
+      timerTickSave++;
+      if (timerTickSave % 15 === 0) saveState(false);
+    }, 1000);
+  }
+
+  document.addEventListener('click', (e) => {
+    const pill = e.target.closest('#ch-timer-pill');
+    if (pill) {
+      timerPaused = !timerPaused;
+      const cid = pill.dataset.timerCh;
+      const est = Number(pill.dataset.timerEst) || 35;
+      const sec = (state.studyTime && state.studyTime[cid]) || 0;
+      pill.textContent = formatTimerText(sec, est, timerPaused);
+      pill.classList.toggle('paused', timerPaused);
+      pill.classList.toggle('overtime', !timerPaused && sec > est * 60);
+      return;
+    }
+    const rst = e.target.closest('#ch-timer-reset');
+    if (rst) {
+      const cid = rst.dataset.resetCh;
+      state.studyTime = state.studyTime || {};
+      state.studyTime[cid] = 0;
+      timerPaused = false;
+      saveState(true);
+      const pill = document.getElementById('ch-timer-pill');
+      if (pill) {
+        const est = Number(pill.dataset.timerEst) || 35;
+        pill.textContent = formatTimerText(0, est, false);
+        pill.classList.remove('paused', 'overtime');
+      }
+      return;
+    }
+  });
+
   function renderCurrentPage() {
     const p = state.currentPage || 1;
     if (p === 1) mainEl.innerHTML = renderHome();
@@ -912,6 +993,7 @@
         ghTopBtn.style.display = 'none';
       }
     }
+    startChapterTimerIfActive();
     restoreAnnotationsForActivePage();
   }
 
