@@ -444,7 +444,8 @@
   const topProg = document.getElementById('top-progress');
 
   let tocOnlyRedYellow = false;
-  let arenaState = { era: 'recent5', subject: 'ALL', session: 'ALL', pageIdx: 0 };
+  let arenaState = (state.arenaState && typeof state.arenaState === 'object') ? Object.assign({ era: 'recent5', subject: 'ALL', session: 'ALL', pageIdx: 0 }, state.arenaState) : { era: 'recent5', subject: 'ALL', session: 'ALL', pageIdx: 0 };
+  let pendingArenaAutoScroll = false;
 
   function getPageTitle(p) {
     if (p === 1) return '總覽首頁與三輪 2hr 破關課表';
@@ -925,12 +926,18 @@
         <span style="margin-left:auto;font-size:13.5px;font-weight:700;color:var(--primary);">符合條件：${filtered.length} 題</span>
       </div>
 
+      <div class="arena-pager" style="margin:0 0 12px;">
+        <button class="btn-tool" data-ar-prev="1" ${arenaState.pageIdx<=0?'disabled':''}>← 上 15 題</button>
+        <span style="font-size:13.5px;font-weight:700;">第 ${arenaState.pageIdx+1} / ${totalP} 頁</span>
+        <button class="btn-tool" data-ar-next="1" ${arenaState.pageIdx>=totalP-1?'disabled':''}>下 15 題 →</button>
+      </div>
+
       <div>${slice.map(q => renderMcqCard(q.id, q.sub, q.q, q.o, q.a, '', true)).join('')}</div>
 
       <div class="arena-pager">
-        <button class="btn-tool" id="ar-prev" ${arenaState.pageIdx<=0?'disabled':''}>← 上 15 題</button>
+        <button class="btn-tool" data-ar-prev="1" ${arenaState.pageIdx<=0?'disabled':''}>← 上 15 題</button>
         <span style="font-size:13.5px;font-weight:700;">第 ${arenaState.pageIdx+1} / ${totalP} 頁</span>
-        <button class="btn-tool" id="ar-next" ${arenaState.pageIdx>=totalP-1?'disabled':''}>下 15 題 →</button>
+        <button class="btn-tool" data-ar-next="1" ${arenaState.pageIdx>=totalP-1?'disabled':''}>下 15 題 →</button>
       </div>
     `;
   }
@@ -1082,12 +1089,33 @@
     }
     startChapterTimerIfActive();
     restoreAnnotationsForActivePage();
+    if (p === 28 && pendingArenaAutoScroll && EXAMS.length) { pendingArenaAutoScroll = false; scrollArenaToLatestProgress(); }
+  }
+
+  function scrollArenaToLatestProgress() {
+    const cards = Array.from(mainEl.querySelectorAll('.mcq-card'));
+    if (!cards.length) return;
+    let target = null;
+    if (state.lastArenaQid) {
+      const li = cards.findIndex(c => c.dataset.mcqId === state.lastArenaQid);
+      if (li !== -1) {
+        target = cards.slice(li + 1).find(c => !state.examAns[c.dataset.mcqId]) || cards[li];
+      }
+    }
+    if (!target) {
+      target = cards.find(c => !state.examAns[c.dataset.mcqId]);
+    }
+    if (target && target !== cards[0]) {
+      setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'center' }), 90);
+    }
   }
 
   function goToPage(num, save = true) {
-    state.currentPage = Math.max(1, Math.min(TOTAL_PAGES, Number(num) || 1));
+    const nextP = Math.max(1, Math.min(TOTAL_PAGES, Number(num) || 1));
+    pendingArenaAutoScroll = (nextP === 28);
+    state.currentPage = nextP;
     renderCurrentPage();
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (nextP !== 28) window.scrollTo({ top: 0, behavior: 'instant' });
     hideFloatingUI();
     if (save) saveState(false);
   }
@@ -1133,6 +1161,7 @@
       const ans = opt.dataset.ans;
       const ok = ans.includes(pick) || ans === '#' || ans === '*';
       state.examAns[qid] = { pick, ok, date: getTodayStr(), ts: Date.now() };
+      if (state.currentPage === 28) { state.lastArenaQid = qid; state.arenaState = Object.assign({}, arenaState); }
       if (!ok) state.wrongBook[qid] = true;
       saveState(true);
       updateQuizCounterUI();
@@ -1236,8 +1265,8 @@
       return;
     }
 
-    if (e.target.id === 'ar-prev') { arenaState.pageIdx = Math.max(0, arenaState.pageIdx - 1); renderCurrentPage(); window.scrollTo(0,0); return; }
-    if (e.target.id === 'ar-next') { arenaState.pageIdx++; renderCurrentPage(); window.scrollTo(0,0); return; }
+    if (e.target.closest('[data-ar-prev]')) { arenaState.pageIdx = Math.max(0, arenaState.pageIdx - 1); state.arenaState = Object.assign({}, arenaState); saveState(false); renderCurrentPage(); window.scrollTo(0,0); return; }
+    if (e.target.closest('[data-ar-next]')) { arenaState.pageIdx++; state.arenaState = Object.assign({}, arenaState); saveState(false); renderCurrentPage(); window.scrollTo(0,0); return; }
 
     const zoom = e.target.closest('[data-zoom-src]');
     if (zoom) {
@@ -1254,9 +1283,9 @@
     if (e.target.id === 'inp-start-date') { state.startDate = e.target.value; saveState(true); renderCurrentPage(); }
     if (e.target.id === 'inp-exam-date') { state.examDate = e.target.value; saveState(true); renderCurrentPage(); }
     if (e.target.id === 'cb-toc-ry') { tocOnlyRedYellow = e.target.checked; renderCurrentPage(); }
-    if (e.target.id === 'ar-era') { arenaState.era = e.target.value; arenaState.pageIdx = 0; renderCurrentPage(); }
-    if (e.target.id === 'ar-subj') { arenaState.subject = e.target.value; arenaState.pageIdx = 0; renderCurrentPage(); }
-    if (e.target.id === 'ar-sess') { arenaState.session = e.target.value; arenaState.pageIdx = 0; renderCurrentPage(); }
+    if (e.target.id === 'ar-era') { arenaState.era = e.target.value; arenaState.pageIdx = 0; state.arenaState = Object.assign({}, arenaState); saveState(false); renderCurrentPage(); }
+    if (e.target.id === 'ar-subj') { arenaState.subject = e.target.value; arenaState.pageIdx = 0; state.arenaState = Object.assign({}, arenaState); saveState(false); renderCurrentPage(); }
+    if (e.target.id === 'ar-sess') { arenaState.session = e.target.value; arenaState.pageIdx = 0; state.arenaState = Object.assign({}, arenaState); saveState(false); renderCurrentPage(); }
   });
 
   // Focus Fullscreen Toggle (hides top & bottom bars completely, supports swipe/arrow nav)
