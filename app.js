@@ -863,6 +863,14 @@
   }
 
   document.addEventListener('click', (e) => {
+    if (e.target.id === 'btn-copy-arena-page') {
+      const cards = Array.from(mainEl.querySelectorAll('.mcq-card'));
+      if (!cards.length) return;
+      const prefix = '請當我的台灣中醫師國考家教，幫我逐題解析以下這頁歷屆國考題的正確答案與各選項陷阱：\n\n';
+      const body = cards.map((c, idx) => `【第 ${idx + 1} 題】\n` + extractBlockText(c)).join('\n\n---\n\n');
+      copyTextReliable(prefix + body, `✅ 已複製本頁全部 ${cards.length} 題`);
+      return;
+    }
     if (e.target.id === 'btn-reset-quiz-counter') {
       state.quizCounterResetTs = Date.now();
       saveState(true);
@@ -895,7 +903,10 @@
 
       <div class="quiz-counter-bar" id="quiz-counter-bar">
         <div class="quiz-counter-stats" id="quiz-counter-stats">${renderQuizCounterInner()}</div>
-        <button class="btn-tool" id="btn-reset-quiz-counter" type="button" title="將本次刷題計數歸零，不影響歷史紀錄">↺ 歸零重算</button>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <button class="btn-tool" id="btn-copy-arena-page" type="button" title="複製本頁所有題目與家教提問前綴">📋 複製本頁題目</button>
+          <button class="btn-tool" id="btn-reset-quiz-counter" type="button" title="將本次刷題計數歸零，不影響歷史紀錄">↺ 歸零重算</button>
+        </div>
       </div>
       <div class="arena-filters">
         <select id="ar-era">
