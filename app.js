@@ -889,6 +889,23 @@
     });
     const perPage = 15;
     const totalP = Math.max(1, Math.ceil(filtered.length / perPage));
+    if (pendingArenaAutoScroll && filtered.length) {
+      let targetIdx = -1;
+      if (state.lastArenaQid) {
+        const li = filtered.findIndex(q => q.id === state.lastArenaQid);
+        if (li !== -1) {
+          const nextU = filtered.slice(li + 1).findIndex(q => !state.examAns[q.id]);
+          targetIdx = nextU !== -1 ? (li + 1 + nextU) : li;
+        }
+      }
+      if (targetIdx === -1) {
+        targetIdx = filtered.findIndex(q => !state.examAns[q.id]);
+      }
+      if (targetIdx !== -1) {
+        arenaState.pageIdx = Math.floor(targetIdx / perPage);
+        state.arenaState = Object.assign({}, arenaState);
+      }
+    }
     if (arenaState.pageIdx >= totalP) arenaState.pageIdx = 0;
     const slice = filtered.slice(arenaState.pageIdx * perPage, (arenaState.pageIdx + 1) * perPage);
 
@@ -896,11 +913,7 @@
     const subjects = ['中醫診斷學','中醫證治學','中醫內科學','金匱要略','溫病學','中醫婦科學','中醫外科學','中醫傷科學','中醫五官科學','傷寒論'];
 
     return `
-      <div class="hero" style="padding:20px 24px;">
-        <span class="hero-badge">已自動濾除兒科與臨床四・自動套用考選部更正答案</span>
-        <h1>🎯 歷屆真題刷題艙 — 共 ${EXAMS.length.toLocaleString()} 題真題</h1>
-        <p style="margin-bottom:0;">預設鎖定第 2 輪主力「近 5 年 110 至 115 年最新題風」，可隨時切換 105 至 109 年擴充題庫或單獨專刷特定考科，答錯自動收入錯題本！</p>
-      </div>
+
 
       <div class="quiz-counter-bar" id="quiz-counter-bar">
         <div class="quiz-counter-stats" id="quiz-counter-stats">${renderQuizCounterInner()}</div>
