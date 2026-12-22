@@ -179,58 +179,81 @@
     return `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
   }
 
-  // Build ordered 58-day dynamic 2-hour mission queue (Round 1 -> Round 2 -> Round 3)
+  // Build 38-day 3-round relaxed mission queue (chapters + question count, no time pressure)
   function buildDailyQueue() {
     const q = [];
-    // Round 1: 26 chapters in CP-value order
-    CHAPTERS.forEach((ch, idx) => {
-      q.push({
-        id: `r1-${ch.id}`,
-        round: 1,
-        roundLabel: '第 1 輪｜零基礎打底',
-        title: `${ch.num}｜${ch.title}`,
-        desc: `⏱️ 建議 ${ch.est_min || 35} 分鐘內讀完 ｜ ${ch.weight} — 讀完本章卡片、遮罩自檢並做完章末 🔥 真題，超時直接標黃燈換下一章`,
-        actionLabel: '🚀 前往閱讀本章',
-        gotoPage: ch.page
-      });
-    });
-    // Round 2: Near-5-year real past exam batches (110-1 ~ 115-1) by subject
-    const r2Subjects = [
-      '中醫診斷學', '中醫證治學', '中醫內科學', '金匱要略', '溫病學',
-      '中醫五官科學', '中醫傷科學', '中醫外科學', '中醫婦科學', '傷寒論'
+    const r1Plan = [
+      { d: 1, chs: ['ch01','ch02'], sub: '中醫診斷學', qCnt: 20 },
+      { d: 2, chs: ['ch03','ch04','ch05'], sub: '中醫證治學', qCnt: 15 },
+      { d: 3, chs: ['ch06','ch07'], sub: '金匱要略', qCnt: 15 },
+      { d: 4, chs: ['ch08','ch09'], sub: '金匱要略', qCnt: 20 },
+      { d: 5, chs: ['ch10','ch11'], sub: '溫病學', qCnt: 20 },
+      { d: 6, chs: ['ch12','ch13'], sub: '溫病學', qCnt: 25 },
+      { d: 7, chs: ['ch14','ch15','ch16'], sub: '中醫五官科學', qCnt: 15 },
+      { d: 8, chs: ['ch17','ch18'], sub: '中醫傷科學', qCnt: 20 },
+      { d: 9, chs: ['ch19','ch20'], sub: '中醫傷科學', qCnt: 15 },
+      { d: 10, chs: ['ch21','ch22','ch23'], sub: '中醫外科學', qCnt: 15 },
+      { d: 11, chs: ['ch24','ch25','ch26'], sub: '中醫婦科學', qCnt: 15 },
     ];
-    r2Subjects.forEach((sub, i) => {
+    r1Plan.forEach(p => {
+      const chObjs = p.chs.map(id => CHAPTERS.find(c => c.id === id)).filter(Boolean);
+      const chLabels = chObjs.map(c => c.num).join(' ＋ ');
       q.push({
-        id: `r2-sub-${i}-a`,
-        round: 2,
-        roundLabel: '第 2 輪｜近 5 年真題實戰',
-        title: `專刷近 5 年真題：${sub} — 上半回`,
-        desc: `前往刷題艙自動篩選 110 至 115 年「${sub}」，答錯自動進入錯題本`,
-        actionLabel: '🎯 前往刷題艙',
+        id: `r1-day${p.d}`,
+        round: 1,
+        roundLabel: `第 1 輪｜Day ${p.d} / 11`,
+        title: `今日講義：${chLabels} ＋ 寫「${p.sub}」近 5 年真題 ${p.qCnt} 題`,
+        desc: `照自己步調讀完以下章節並標記紅黃綠燈，再去刷題艙補寫 ${p.qCnt} 題真題即可打卡！`,
+        chLinks: chObjs.map(c => ({ label: `📖 ${c.num} ${c.title.split('｜')[0]}`, page: c.page })),
+        actionLabel: `🎯 去寫 ${p.sub} 真題 ${p.qCnt} 題`,
         gotoPage: 28,
-        arenaPreset: { era: 'recent5', subject: sub, session: 'ALL', pageIdx: 0 }
-      });
-      q.push({
-        id: `r2-sub-${i}-b`,
-        round: 2,
-        roundLabel: '第 2 輪｜近 5 年真題實戰',
-        title: `專刷近 5 年真題：${sub} — 下半回`,
-        desc: `接續完成 110 至 115 年「${sub}」剩餘真題並檢討錯題`,
-        actionLabel: '🎯 前往刷題艙',
-        gotoPage: 28,
-        arenaPreset: { era: 'recent5', subject: sub, session: 'ALL', pageIdx: 2 }
+        arenaPreset: { era: 'recent5', subject: p.sub, session: 'ALL', pageIdx: 0 }
       });
     });
-    // Round 3: Sprint wrong-book & red/yellow lights (12 sprint missions)
+
+    const r2Plan = [
+      { sub: '中醫診斷學', label: '中診近 5 年真題 — 第 1 回', qCnt: 40, pi: 0 },
+      { sub: '中醫診斷學', label: '中診近 5 年真題 — 第 2 回', qCnt: 40, pi: 3 },
+      { sub: '中醫證治學', label: '中證與內科近 5 年真題', qCnt: 45, pi: 0 },
+      { sub: '金匱要略', label: '金匱要略近 5 年真題 — 上半', qCnt: 35, pi: 0 },
+      { sub: '金匱要略', label: '金匱要略近 5 年真題 — 下半', qCnt: 35, pi: 2 },
+      { sub: '溫病學', label: '溫病學近 5 年真題 — 上半', qCnt: 35, pi: 0 },
+      { sub: '溫病學', label: '溫病學近 5 年真題 — 下半', qCnt: 35, pi: 2 },
+      { sub: '中醫五官科學', label: '五官科近 5 年真題 — 上半', qCnt: 40, pi: 0 },
+      { sub: '中醫五官科學', label: '五官科近 5 年真題 — 下半', qCnt: 40, pi: 3 },
+      { sub: '中醫傷科學', label: '傷科近 5 年真題 — 第 1 回', qCnt: 45, pi: 0 },
+      { sub: '中醫傷科學', label: '傷科近 5 年真題 — 第 2 回', qCnt: 45, pi: 3 },
+      { sub: '中醫傷科學', label: '傷科近 5 年真題 — 第 3 回', qCnt: 45, pi: 6 },
+      { sub: '中醫外科學', label: '外科近 5 年真題全回', qCnt: 45, pi: 0 },
+      { sub: '中醫婦科學', label: '婦科近 5 年真題全回', qCnt: 45, pi: 0 },
+      { sub: '傷寒論', label: '傷寒論近 5 年高頻真題', qCnt: 35, pi: 0 },
+    ];
+    r2Plan.forEach((p, i) => {
+      q.push({
+        id: `r2-day${i+1}`,
+        round: 2,
+        roundLabel: `第 2 輪｜真題實戰 ${i+1} / 15`,
+        title: `${p.label} — 建議寫 ${p.qCnt} 題`,
+        desc: `前往刷題艙專刷近 5 年「${p.sub}」，答錯自動收入錯題本並點回講義補強。`,
+        actionLabel: `🎯 去刷 ${p.qCnt} 題真題`,
+        gotoPage: 28,
+        arenaPreset: { era: 'recent5', subject: p.sub, session: 'ALL', pageIdx: p.pi }
+      });
+    });
+
     for (let k = 1; k <= 12; k++) {
       q.push({
         id: `r3-sprint-${k}`,
         round: 3,
-        roundLabel: '第 3 輪｜考前紅黃燈與錯題衝刺',
-        title: `考前衝刺第 ${k} 回：清零錯題本 ＋ 紅黃燈遮罩掃描`,
-        desc: '優先重做 20 題錯題本，搭配頂部遮罩模式快速複習 2 個紅黃燈章節與第 30 頁考前速記',
-        actionLabel: '🔴 進入錯題與紅黃燈艙',
-        gotoPage: 29
+        roundLabel: `第 3 輪｜考前衝刺 ${k} / 12`,
+        title: k >= 10
+          ? `考前最後掃描第 ${k - 9} 天：連刷第 30 頁速記 ＋ 殘留錯題`
+          : `考前衝刺第 ${k} 回：重寫錯題本 20 題 ＋ 複習紅黃燈 2 章`,
+        desc: k >= 10
+          ? '快速瀏覽第 30 頁考前最後一分鐘速記與個人批註抽屜，保持手感！'
+          : '先重做 20 題錯題本，搭配頂部遮罩背誦模式把紅黃燈章節翻成綠燈。',
+        actionLabel: k >= 10 ? '⚡ 前往考前速記' : '🔴 進入錯題與紅黃燈艙',
+        gotoPage: k >= 10 ? 30 : 29
       });
     }
     return q;
@@ -489,40 +512,65 @@
     const afterTask = (nextTaskIdx !== -1 && nextTaskIdx + 1 < DAILY_QUEUE.length) ? DAILY_QUEUE[nextTaskIdx + 1] : null;
     const remainTasks = DAILY_QUEUE.length - doneCount;
 
-    // Spaced Repetition due items for today (red=1d, yellow=3d, green=14d)
+    // Spaced Repetition due items for today + upcoming schedule preview (always visible!)
     const dueItems = [];
+    const upcomingItems = [];
     Object.keys(state.reviewDue || {}).forEach(id => {
       const due = state.reviewDue[id];
-      if (due && due <= todayStr) {
-        const meta = getItemMeta(id);
-        if (meta) dueItems.push({ id, due, light: state.lights[id] || 'red', ...meta });
-      }
+      const meta = getItemMeta(id);
+      if (!due || !meta) return;
+      const entry = { id, due, light: state.lights[id] || 'red', ...meta };
+      if (due <= todayStr) dueItems.push(entry);
+      else upcomingItems.push(entry);
     });
     const priOrder = { red: 0, yellow: 1, green: 2 };
     dueItems.sort((a, b) => (priOrder[a.light] - priOrder[b.light]) || a.due.localeCompare(b.due));
+    upcomingItems.sort((a, b) => a.due.localeCompare(b.due) || (priOrder[a.light] - priOrder[b.light]));
 
     let dueReviewHtml = '';
-    if (!isRestToday && dueItems.length) {
-      dueReviewHtml = `
-        <div class="panel" style="border-left:5px solid var(--purple);background:#fcfbff;">
-          <h3>🔁 今日到期自動複習清單 — 共 ${dueItems.length} 項｜紅燈 1 天・黃燈 3 天・綠燈 14 天自動排回</h3>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;">
-            ${dueItems.slice(0, 12).map(it => {
-              const icon = it.light === 'red' ? '🔴 陌生' : (it.light === 'yellow' ? '🟡 模糊' : '🟢 保鮮抽考');
-              return `
-                <div class="toc-card light-${it.light}" style="padding:10px 12px;">
-                  <div style="font-size:12px;font-weight:700;margin-bottom:4px;">${icon} ｜ 到期日 ${it.due}</div>
-                  <div class="toc-title" style="font-size:14px;" data-goto="${it.page}" ${it.cardId ? `data-scroll-el="${it.cardId}"` : ''}>${it.title}</div>
-                  <div class="toc-foot" style="margin-top:6px;padding-top:6px;">
-                    ${lightButtonsHtml(it.id)}
-                    <button class="btn-tool" data-goto="${it.page}" ${it.cardId ? `data-scroll-el="${it.cardId}"` : ''}>去複習 →</button>
+    if (!isRestToday) {
+      if (dueItems.length) {
+        dueReviewHtml = `
+          <div class="panel" style="border-left:5px solid var(--purple);background:#fcfbff;">
+            <h3>🔁 今日到期自動複習清單 — 共 ${dueItems.length} 項｜紅燈 1 天・黃燈 3 天・綠燈 14 天自動排回</h3>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;">
+              ${dueItems.slice(0, 12).map(it => {
+                const icon = it.light === 'red' ? '🔴 陌生' : (it.light === 'yellow' ? '🟡 模糊' : '🟢 保鮮抽考');
+                return `
+                  <div class="toc-card light-${it.light}" style="padding:10px 12px;">
+                    <div style="font-size:12px;font-weight:700;margin-bottom:4px;">${icon} ｜ 到期日 ${it.due}</div>
+                    <div class="toc-title" style="font-size:14px;" data-goto="${it.page}" ${it.cardId ? `data-scroll-el="${it.cardId}"` : ''}>${it.title}</div>
+                    <div class="toc-foot" style="margin-top:6px;padding-top:6px;">
+                      ${lightButtonsHtml(it.id)}
+                      <button class="btn-tool" data-goto="${it.page}" ${it.cardId ? `data-scroll-el="${it.cardId}"` : ''}>去複習 →</button>
+                    </div>
                   </div>
-                </div>
-              `;
-            }).join('')}
+                `;
+              }).join('')}
+            </div>
           </div>
-        </div>
-      `;
+        `;
+      } else if (upcomingItems.length) {
+        const nextDate = upcomingItems[0].due;
+        dueReviewHtml = `
+          <div class="panel" style="border-left:5px solid var(--purple);background:#fcfbff;padding:12px 16px;">
+            <h3 style="margin-bottom:6px;">🔁 今日到期自動複習清單 — 今日 0 項到期｜已排程 ${upcomingItems.length} 項，最近將於 ${nextDate} 登場</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              ${upcomingItems.slice(0, 8).map(it => {
+                const dot = it.light === 'red' ? '🔴' : (it.light === 'yellow' ? '🟡' : '🟢');
+                return `<button class="btn-tool" style="font-size:12px;" data-goto="${it.page}" ${it.cardId ? `data-scroll-el="${it.cardId}"` : ''}>${dot} ${it.title} ｜ ${it.due}</button>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      } else {
+        dueReviewHtml = `
+          <div class="panel" style="border-left:5px solid var(--purple);background:#fcfbff;padding:12px 16px;">
+            <h3 style="margin-bottom:4px;">🔁 今日到期自動複習清單 — 目前尚未排程</h3>
+            <div style="font-size:13px;color:var(--muted);">在任一章節或卡片點選 🔴 陌生、🟡 模糊 或 🟢 熟練 後，系統會自動按 1 天 / 3 天 / 14 天排進這裡提醒你複習！</div>
+          </div>
+        `;
+      }
     }
 
     let missionHtml = '';
@@ -572,6 +620,7 @@
           </div>
           <div class="mission-title">${curTask.title}</div>
           <p class="mission-desc">${curTask.desc}</p>
+          ${curTask.chLinks && curTask.chLinks.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">${curTask.chLinks.map(lk => `<button class="btn-tool" data-goto="${lk.page}">${lk.label} →</button>`).join('')}</div>` : ''}
           <div class="mission-actions">
             <button class="btn-page" id="btn-start-today-task" data-task-idx="${nextTaskIdx}">${curTask.actionLabel} →</button>
             <button class="btn-tool" id="btn-done-today-task" data-task-id="${curTask.id}" style="background:var(--grn-bg);color:var(--grn-tx);border-color:var(--grn-bd);">✅ 完成今日打卡</button>
@@ -592,7 +641,7 @@
           <div class="toc-top">
             <span class="badge-paper">${c.paper}</span>
             <span class="badge-stars">${c.stars}</span>
-            <span class="badge-time ${((state.studyTime && state.studyTime[c.id]) || 0) > (c.est_min || 35) * 60 ? 'over' : ''}">⏱️ 建議 ${c.est_min || 35} 分${((state.studyTime && state.studyTime[c.id]) || 0) >= 60 ? '｜已讀 ' + Math.floor(state.studyTime[c.id] / 60) + ' 分' : ''}</span>
+            <span class="badge-time">⏱️ 參考 ${c.est_min || 35} 分${((state.studyTime && state.studyTime[c.id]) || 0) >= 60 ? '｜已讀 ' + Math.floor(state.studyTime[c.id] / 60) + ' 分' : ''}</span>
             <span class="badge-day">📅 ${c.round1_day}</span>
           </div>
           <div class="toc-title" data-goto="${c.page}">${c.num}｜${c.title}</div>
@@ -721,18 +770,17 @@
     const introText = (state.cardEdits && state.cardEdits['intro:' + ch.id]) || ch.zero_base_intro;
     const estMin = ch.est_min || 35;
     const spentSec = (state.studyTime && state.studyTime[ch.id]) || 0;
-    const isOver = spentSec > estMin * 60;
     return `
       <div class="ch-header">
         <div>
           <span class="badge-paper">${ch.paper}</span>
           <span class="badge-stars">${ch.stars}</span>
-          <span class="badge-time ${isOver ? 'over' : ''}">⏱️ 建議 ${estMin} 分鐘</span>
+          <span class="badge-time">⏱️ 參考 ${estMin} 分</span>
           <span style="font-size:12.5px;color:var(--muted);margin-left:6px;">${ch.weight} ｜ ${ch.round1_day}</span>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <div class="ch-timer-wrap">
-            <button class="ch-timer-pill ${isOver ? 'overtime' : ''}" id="ch-timer-pill" data-timer-ch="${ch.id}" data-timer-est="${estMin}" title="點擊暫停或繼續計時">${formatTimerText(spentSec, estMin, timerPaused)}</button>
+            <button class="ch-timer-pill" id="ch-timer-pill" data-timer-ch="${ch.id}" data-timer-est="${estMin}" title="點擊暫停或繼續計時">${formatTimerText(spentSec, estMin, timerPaused)}</button>
             <button class="ch-timer-reset" id="ch-timer-reset" data-reset-ch="${ch.id}" title="重置本章計時">↺</button>
           </div>
           ${lightButtonsHtml(ch.id)}
@@ -908,9 +956,8 @@
     const m = Math.floor(sec / 60);
     const s = sec % 60;
     const mmss = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-    if (paused) return `⏸️ ${mmss} / ${estMin}分`;
-    if (sec > estMin * 60) return `⚠️ ${mmss} / ${estMin}分・超時建議換下章`;
-    return `⏱️ ${mmss} / ${estMin}分`;
+    if (paused) return `⏸️ 已讀 ${mmss}`;
+    return `⏱️ 已讀 ${mmss}`;
   }
 
   function startChapterTimerIfActive() {
@@ -927,8 +974,7 @@
       const pill = document.getElementById('ch-timer-pill');
       if (pill && pill.dataset.timerCh === ch.id) {
         pill.textContent = formatTimerText(sec, estMin, false);
-        pill.classList.toggle('overtime', sec > estMin * 60);
-        pill.classList.remove('paused');
+        pill.classList.remove('paused', 'overtime');
       }
       timerTickSave++;
       if (timerTickSave % 15 === 0) saveState(false);
