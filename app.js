@@ -838,6 +838,38 @@
     `;
   }
 
+  function getQuizCounterStats() {
+    const todayStr = getTodayStr();
+    const resetTs = state.quizCounterResetTs || 0;
+    const allEntries = Object.values(state.examAns || {});
+    const todayEntries = allEntries.filter(x => x && x.date === todayStr && (x.ts || 0) >= resetTs);
+    const todayOk = todayEntries.filter(x => x.ok).length;
+    const acc = todayEntries.length ? Math.round((todayOk / todayEntries.length) * 100) : 0;
+    return { count: todayEntries.length, ok: todayOk, acc, total: allEntries.length };
+  }
+
+  function renderQuizCounterInner() {
+    const s = getQuizCounterStats();
+    return `
+      <span class="quiz-counter-pill">📝 今日已寫 ${s.count} 題</span>
+      <span class="quiz-counter-ok">✅ 答對 ${s.ok} 題・正確率 ${s.acc}%</span>
+      <span class="quiz-counter-total">累計總作答 ${s.total} 題</span>
+    `;
+  }
+
+  function updateQuizCounterUI() {
+    const el = document.getElementById('quiz-counter-stats');
+    if (el) el.innerHTML = renderQuizCounterInner();
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target.id === 'btn-reset-quiz-counter') {
+      state.quizCounterResetTs = Date.now();
+      saveState(true);
+      updateQuizCounterUI();
+    }
+  });
+
   function renderArena() {
     const filtered = EXAMS.filter(q => {
       if (arenaState.era === 'recent5' && q.y < 110) return false;
@@ -861,6 +893,10 @@
         <p style="margin-bottom:0;">預設鎖定第 2 輪主力「近 5 年 110 至 115 年最新題風」，可隨時切換 105 至 109 年擴充題庫或單獨專刷特定考科，答錯自動收入錯題本！</p>
       </div>
 
+      <div class="quiz-counter-bar" id="quiz-counter-bar">
+        <div class="quiz-counter-stats" id="quiz-counter-stats">${renderQuizCounterInner()}</div>
+        <button class="btn-tool" id="btn-reset-quiz-counter" type="button" title="將本次刷題計數歸零，不影響歷史紀錄">↺ 歸零重算</button>
+      </div>
       <div class="arena-filters">
         <select id="ar-era">
           <option value="recent5" ${arenaState.era==='recent5'?'selected':''}>🔥 近 5 年主力 110-1 至 115-1</option>
@@ -1085,9 +1121,10 @@
       const pick = opt.dataset.pickL;
       const ans = opt.dataset.ans;
       const ok = ans.includes(pick) || ans === '#' || ans === '*';
-      state.examAns[qid] = { pick, ok };
+      state.examAns[qid] = { pick, ok, date: getTodayStr(), ts: Date.now() };
       if (!ok) state.wrongBook[qid] = true;
       saveState(true);
+      updateQuizCounterUI();
       // Update card in place without losing scroll position
       const card = opt.closest('.mcq-card');
       if (card) {
