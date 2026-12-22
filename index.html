@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="中醫國考通關">
+  <meta name="theme-color" content="#2e2a5c">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <title>中醫國考 零基礎至6月中通關全系統</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="top-progress"></div>
+
+  <header class="app-header">
+    <div class="brand" data-goto="1" title="返回首頁與三輪課表">
+      <div class="brand-icon">醫</div>
+      <div>
+        <div class="brand-title">中醫國考 6 月中通關全系統</div>
+        <div class="brand-sub" id="brand-sub-count">26 章 Markdown 教材・21 屆真題・雲端雙向同步</div>
+      </div>
+    </div>
+
+    <div class="header-tools">
+      <div class="search-wrap">
+        <input type="search" id="global-search" placeholder="🔍 搜尋方劑、原文、理檢..." autocomplete="off">
+        <div id="search-results"></div>
+      </div>
+      <button class="btn-tool" data-goto="1">📑 課表目錄</button>
+      <button class="btn-tool" data-goto="28">🎯 真題刷題艙</button>
+      <button class="btn-tool" data-goto="29">🔴 錯題本 <span id="badge-wrong-count">0</span></button>
+      <button class="btn-tool" data-goto="30">⚡ 速記</button>
+      <button class="btn-tool" id="btn-cloze-mode">🎭 遮罩背誦：關</button>
+      <button class="btn-tool" id="btn-open-annos">✏️ 批註 <span id="badge-anno-count">0</span></button>
+      <button class="btn-tool" id="btn-enter-fullscreen" title="隱藏上下橫欄，純淨全螢幕閱讀">⛶ 全螢幕</button>
+      <button class="btn-tool" id="btn-sync-modal">☁️ 設定雲端同步</button>
+    </div>
+  </header>
+
+  <main class="main-container" id="lazy-stage"></main>
+
+  <footer class="bottom-bar">
+    <button class="btn-page" id="btn-prev">← 上一頁</button>
+    <div class="page-ind" id="page-indicator">第 1 / 30 頁</div>
+    <button class="btn-page" id="btn-next">下一頁 →</button>
+  </footer>
+
+  <!-- Lightbox -->
+  <div id="lightbox"><img src="" alt="放大檢視"></div>
+  <button id="btn-exit-fullscreen" type="button">✕ 退出全螢幕</button>
+
+  <!-- Annotation UI -->
+  <div id="floating-anno-bar">
+    <button id="floating-hl-btn" type="button">🖍️ 螢光筆</button>
+    <button id="floating-anno-btn" type="button">✏️ 添加批註</button>
+    <button id="floating-copy-btn" type="button">📋 複製</button>
+  </div>
+  <div id="copy-toast">✓ 已複製選取文字</div>
+  <div id="anno-context-menu"></div>
+  <div id="anno-tooltip"></div>
+
+  <!-- Annotation Modal -->
+  <div class="modal-bg" id="anno-modal">
+    <div class="modal-box">
+      <h3 id="anno-modal-title">新增個人批註</h3>
+      <div id="anno-modal-quote" style="background:var(--primary-soft);color:#4c1d95;padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:10px;border-left:3px solid var(--purple);"></div>
+      <textarea id="anno-textarea" placeholder="輸入學習筆記，或直接 Ctrl+V 貼上截圖與圖片..."></textarea>
+      <div id="anno-img-previews" class="anno-img-previews"></div>
+      <div class="modal-actions">
+        <button class="btn-tool" id="anno-delete-btn" style="color:#dc2626;margin-right:auto;" type="button">🗑️ 刪除</button>
+        <label class="btn-tool" style="margin:0;cursor:pointer;">🖼️ 插入圖片<input type="file" id="anno-img-input" accept="image/*" multiple style="display:none;"></label>
+        <button class="btn-tool" id="anno-cancel-btn" type="button">取消</button>
+        <button class="btn-page" id="anno-save-btn" type="button">儲存批註</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unsaved Annotation Confirmation Modal -->
+  <div class="modal-bg" id="dirty-modal" style="z-index:1900;">
+    <div class="modal-box" style="max-width:340px;text-align:center;">
+      <h3 style="margin:4px 0 18px;font-size:17px;">批註內容有修改</h3>
+      <div class="modal-actions" style="justify-content:center;gap:10px;">
+        <button class="btn-page" id="dirty-save" type="button">儲存</button>
+        <button class="btn-tool" id="dirty-discard" style="color:#dc2626;border-color:#fca5a5;" type="button">不要儲存</button>
+        <button class="btn-tool" id="dirty-cancel" type="button">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inline Content Editor Modal -->
+  <div class="modal-bg" id="content-edit-modal">
+    <div class="modal-box edit-modal-box">
+      <h3 id="edit-modal-title">✏️ 編輯講義內文</h3>
+      <div class="edit-hint">儲存後會立即更新畫面並同步至雲端；若已設定 GitHub Token 與倉庫，會自動提交回 chapters/ 對應的 Markdown 檔。</div>
+      <div id="edit-fields-wrap"></div>
+      <div class="modal-actions">
+        <button class="btn-tool" id="edit-reset-btn" type="button" style="color:#b45309;margin-right:auto;">↩ 還原預設</button>
+        <button class="btn-tool" id="edit-cancel-btn" type="button">取消</button>
+        <button class="btn-page" id="edit-save-btn" type="button">💾 儲存並同步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GitHub Gist & Repo Cloud Sync Modal -->
+  <div class="modal-bg" id="sync-modal">
+    <div class="modal-box">
+      <h3>☁️ 全自動雲端同步與 GitHub 編輯設定</h3>
+      <div class="sync-steps">
+        <strong>1 分鐘一次性設定教學：</strong>
+        <ol>
+          <li>登入 <strong>GitHub</strong> → 右上頭像 <strong>Settings</strong> → 左下 <strong>Developer settings</strong> → <strong>Personal access tokens (Tokens classic)</strong>。</li>
+          <li>點擊 <strong>Generate new token (classic)</strong>，勾選 <strong>gist</strong> 與 <strong>repo</strong> 權限 — <strong>gist</strong> 用於同步進度、批註與螢光筆；<strong>repo</strong> 用於在網頁內編輯講義後自動提交回 GitHub。</li>
+          <li>貼入下方 <strong>Token</strong> 後按「連線並同步」，系統會自動建立專屬 <strong>Gist ID</strong>。</li>
+          <li>手機或 iPad 開啟同一個 GitHub Pages 網址時，填入同一組 <strong>Token</strong> 與 <strong>Gist ID</strong>，所有批註、燈號、錯題與內文修改就會全自動同步！</li>
+        </ol>
+      </div>
+      <label>GitHub Personal Access Token (gist + repo scope)</label>
+      <input type="password" id="sync-token" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
+      <label>專屬雲端空間 Gist ID — 首次連線留空會自動建立</label>
+      <input type="text" id="sync-gist-id" placeholder="首次留空，第二台裝置再貼入同一組 ID">
+      <label>GitHub 倉庫名稱 (owner/repo) — 發布到 GitHub Pages 後會自動偵測</label>
+      <input type="text" id="sync-repo" placeholder="例如 yourname/tcm-exam">
+      <label>GitHub 分支名稱 (Branch)</label>
+      <input type="text" id="sync-branch" value="main" placeholder="main">
+      <div class="modal-actions">
+        <button class="btn-tool" id="sync-export-json" type="button" style="margin-right:auto;">💾 本地備份 JSON</button>
+        <label class="btn-tool" style="margin:0;cursor:pointer;">📂 匯入 JSON<input type="file" id="sync-import-file" accept=".json" style="display:none;"></label>
+        <button class="btn-tool" id="sync-pull-now" type="button">⬇️ 立即拉取</button>
+        <button class="btn-page" id="sync-save-connect" type="button">☁️ 連線並同步</button>
+        <button class="btn-tool" id="sync-close" type="button">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <aside class="drawer" id="anno-drawer">
+    <div class="drawer-head">
+      <h3 style="margin:0;color:var(--primary);font-size:16px;">✏️ 我的個人批註</h3>
+      <button class="btn-tool" id="anno-drawer-close" type="button">✕ 關閉</button>
+    </div>
+    <div class="drawer-body" id="anno-drawer-body"></div>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>

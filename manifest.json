@@ -1,0 +1,15 @@
+{
+  "name": "中醫國考 零基礎至6月中通關全系統",
+  "short_name": "中醫國考通關",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f8f7f4",
+  "theme_color": "#2e2a5c",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
