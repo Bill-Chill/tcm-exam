@@ -713,9 +713,6 @@
     }
 
     const introText = (state.cardEdits && state.cardEdits['intro:' + ch.id]) || ch.zero_base_intro;
-    const ghLink = syncCfg.repo
-      ? `<a class="gh-edit-badge" href="https://github.com/${syncCfg.repo}/edit/${syncCfg.branch || 'main'}/chapters/${ch.id}.md" target="_blank" rel="noopener">📝 GitHub 編輯本章</a>`
-      : '';
     return `
       <div class="ch-header">
         <div>
@@ -723,10 +720,7 @@
           <span class="badge-stars">${ch.stars}</span>
           <span style="font-size:12.5px;color:var(--muted);margin-left:6px;">${ch.weight} ｜ ${ch.round1_day}</span>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          ${ghLink}
-          ${lightButtonsHtml(ch.id)}
-        </div>
+        <div>${lightButtonsHtml(ch.id)}</div>
       </div>
 
       <div class="annotatable" data-anno-container="${ch.id}">
@@ -902,6 +896,22 @@
     pageInd.innerHTML = `第 ${p} / ${TOTAL_PAGES} 頁 <small>${getPageTitle(p)}</small>`;
     topProg.style.width = `${(p / TOTAL_PAGES) * 100}%`;
     updateHeaderBadges();
+    const ghTopBtn = document.getElementById('btn-gh-edit-ch');
+    if (ghTopBtn) {
+      const repo = syncCfg.repo || detectGitHubRepo();
+      const br = syncCfg.branch || 'main';
+      if (repo && p >= 2 && p <= 27 && CHAPTERS[p - 2]) {
+        ghTopBtn.href = `https://github.com/${repo}/edit/${br}/chapters/${CHAPTERS[p - 2].id}.md`;
+        ghTopBtn.textContent = '📝 GitHub 編輯本章';
+        ghTopBtn.style.display = 'inline-flex';
+      } else if (repo && p === 30) {
+        ghTopBtn.href = `https://github.com/${repo}/edit/${br}/data/cheatsheet.html`;
+        ghTopBtn.textContent = '📝 GitHub 編輯速記';
+        ghTopBtn.style.display = 'inline-flex';
+      } else {
+        ghTopBtn.style.display = 'none';
+      }
+    }
     restoreAnnotationsForActivePage();
   }
 
