@@ -824,7 +824,7 @@
           <div>
             <span class="mcq-id">${qid}</span>
             <span class="mcq-sub">${subj}</span>
-            ${isWrong ? '<span style="color:#dc2626;font-weight:700;margin-left:6px;">📌 已收錄錯題本</span>' : ''}
+            <span class="wrong-tag-wrap">${isWrong ? `<span style="color:#dc2626;font-weight:700;margin-left:6px;">📌 已收錄錯題本</span> <button class="btn-block-act" data-remove-wrong-inline="${qid}" style="color:#dc2626;border-color:#fca5a5;margin-left:4px;">✕ 移出錯題本</button>` : ''}</span>
           </div>
           <div class="mcq-meta-right">
             ${blockToolsHtml('mcq')}
@@ -1136,6 +1136,10 @@
         });
         const exp = card.querySelector('.mcq-explain');
         if (exp) exp.classList.add('show');
+        if (!ok) {
+          const wWrap = card.querySelector('.wrong-tag-wrap');
+          if (wWrap) wWrap.innerHTML = `<span style="color:#dc2626;font-weight:700;margin-left:6px;">📌 已收錄錯題本</span> <button class="btn-block-act" data-remove-wrong-inline="${qid}" style="color:#dc2626;border-color:#fca5a5;margin-left:4px;">✕ 移出錯題本</button>`;
+        }
       }
       return;
     }
@@ -1149,6 +1153,24 @@
         ? '請當我的台灣中醫師國考家教，幫我逐一解析這題歷屆國考題的四個選項，說明正確答案原因以及其餘錯誤選項的陷阱：\n\n'
         : '請當我的台灣中醫師國考家教，幫我用更白話的方式講解以下重點，並補充記憶口訣或易混淆比較：\n\n';
       copyTextReliable(prefix + txt, '✅ 已複製提問與本區塊全文');
+      return;
+    }
+
+    const rmWi = e.target.closest('[data-remove-wrong-inline]');
+    if (rmWi) {
+      const qid = rmWi.dataset.removeWrongInline;
+      delete state.wrongBook[qid];
+      saveState(true);
+      if (state.currentPage === 29) {
+        renderCurrentPage();
+      } else {
+        const wWrap = rmWi.closest('.wrong-tag-wrap');
+        if (wWrap) wWrap.innerHTML = '';
+      }
+      copyToast.textContent = '✓ 已移出錯題本';
+      copyToast.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { copyToast.style.display = 'none'; }, 1600);
       return;
     }
 
