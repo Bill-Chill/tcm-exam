@@ -1719,15 +1719,21 @@
       return;
     }
     pendingSel = info;
+    const rect = info.range.getBoundingClientRect();
     if (useTouchPos) {
-      // Dock cleanly at bottom-center on iPad/Android so iPadOS native Copy/Look Up popup NEVER overlaps it
+      // On iPad/Android: upper-half selection docks at top edge, lower-half selection docks at bottom edge
       const isFs = document.body.classList.contains('focus-fullscreen');
+      const selMidY = (rect.top + rect.bottom) / 2;
       floatBar.style.left = '50%';
       floatBar.style.transform = 'translateX(-50%)';
-      floatBar.style.top = 'auto';
-      floatBar.style.bottom = isFs ? '18px' : '68px';
+      if (selMidY < window.innerHeight / 2) {
+        floatBar.style.top = isFs ? '14px' : '58px';
+        floatBar.style.bottom = 'auto';
+      } else {
+        floatBar.style.top = 'auto';
+        floatBar.style.bottom = isFs ? '18px' : '68px';
+      }
     } else {
-      const rect = info.range.getBoundingClientRect();
       const bw = floatBar.offsetWidth || 265;
       floatBar.style.transform = '';
       floatBar.style.bottom = 'auto';
