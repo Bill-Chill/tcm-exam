@@ -1719,15 +1719,19 @@
       return;
     }
     pendingSel = info;
-    const rect = info.range.getBoundingClientRect();
-    const bw = floatBar.offsetWidth || 265;
-    floatBar.style.left = `${Math.min(window.innerWidth - bw - 8, Math.max(8, rect.left + rect.width / 2 - bw / 2))}px`;
     if (useTouchPos) {
-      // On iPad/Android, place below selection to avoid native Copy/Look Up popup above selection
-      const belowTop = rect.bottom + 16;
-      const maxTop = window.innerHeight - 115;
-      floatBar.style.top = `${Math.min(maxTop, Math.max(58, belowTop))}px`;
+      // Dock cleanly at bottom-center on iPad/Android so iPadOS native Copy/Look Up popup NEVER overlaps it
+      const isFs = document.body.classList.contains('focus-fullscreen');
+      floatBar.style.left = '50%';
+      floatBar.style.transform = 'translateX(-50%)';
+      floatBar.style.top = 'auto';
+      floatBar.style.bottom = isFs ? '18px' : '68px';
     } else {
+      const rect = info.range.getBoundingClientRect();
+      const bw = floatBar.offsetWidth || 265;
+      floatBar.style.transform = '';
+      floatBar.style.bottom = 'auto';
+      floatBar.style.left = `${Math.min(window.innerWidth - bw - 8, Math.max(8, rect.left + rect.width / 2 - bw / 2))}px`;
       floatBar.style.top = `${Math.max(52, rect.top - 44)}px`;
     }
     floatBar.style.display = 'flex';
