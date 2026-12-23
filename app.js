@@ -1699,18 +1699,63 @@
     refreshAdjacentTints();
   }
 
-  document.addEventListener('mouseup', e => {
-    if (e.target.closest('#anno-modal, #floating-anno-bar, #anno-context-menu')) return;
-    setTimeout(() => {
-      const info = getSelInfo();
-      if (!info) { floatBar.style.display = 'none'; return; }
-      pendingSel = info;
-      const rect = info.range.getBoundingClientRect();
-      floatBar.style.left = `${Math.min(window.innerWidth - 265, Math.max(12, rect.left + rect.width / 2 - 125))}px`;
+  let lastInputTouch = false;
+  let selChangeTimer = null;
+  let touchingFloatBar = false;
+
+  floatBar.addEventListener('mousedown', e => e.preventDefault());
+  floatBar.addEventListener('touchstart', () => { touchingFloatBar = true; }, { passive: true });
+  floatBar.addEventListener('touchend', () => { setTimeout(() => { touchingFloatBar = false; }, 250); }, { passive: true });
+
+  function isTouchMode() {
+    return lastInputTouch || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  }
+
+  function showFloatBarIfSelected(useTouchPos) {
+    if (document.querySelector('.modal-bg.open')) { floatBar.style.display = 'none'; return; }
+    const info = getSelInfo();
+    if (!info) {
+      if (!touchingFloatBar) floatBar.style.display = 'none';
+      return;
+    }
+    pendingSel = info;
+    const rect = info.range.getBoundingClientRect();
+    const bw = floatBar.offsetWidth || 265;
+    floatBar.style.left = `${Math.min(window.innerWidth - bw - 8, Math.max(8, rect.left + rect.width / 2 - bw / 2))}px`;
+    if (useTouchPos) {
+      // On iPad/Android, place below selection to avoid native Copy/Look Up popup above selection
+      const belowTop = rect.bottom + 16;
+      const maxTop = window.innerHeight - 115;
+      floatBar.style.top = `${Math.min(maxTop, Math.max(58, belowTop))}px`;
+    } else {
       floatBar.style.top = `${Math.max(52, rect.top - 44)}px`;
-      floatBar.style.display = 'flex';
-    }, 10);
+    }
+    floatBar.style.display = 'flex';
+  }
+
+  document.addEventListener('touchstart', e => {
+    if (!e.target.closest('#floating-anno-bar')) lastInputTouch = true;
+  }, { passive: true });
+
+  document.addEventListener('mousedown', e => {
+    if (!e.target.closest('#floating-anno-bar')) lastInputTouch = false;
   });
+
+  document.addEventListener('mouseup', e => {
+    if (e.target.closest('#anno-modal, #content-edit-modal, #floating-anno-bar, #anno-context-menu')) return;
+    setTimeout(() => showFloatBarIfSelected(false), 10);
+  });
+
+  document.addEventListener('selectionchange', () => {
+    if (!isTouchMode() || touchingFloatBar) return;
+    clearTimeout(selChangeTimer);
+    selChangeTimer = setTimeout(() => showFloatBarIfSelected(true), 160);
+  });
+
+  document.addEventListener('touchend', e => {
+    if (e.target.closest('#anno-modal, #content-edit-modal, #floating-anno-bar, #anno-context-menu')) return;
+    setTimeout(() => showFloatBarIfSelected(true), 120);
+  }, { passive: true });
   floatHlBtn.addEventListener('click', e => { e.stopPropagation(); if (pendingSel) addPureHighlight(pendingSel); floatBar.style.display = 'none'; });
   floatBtn.addEventListener('click', e => { e.stopPropagation(); if (pendingSel) openAnnoModal(null, pendingSel); floatBar.style.display = 'none'; });
   floatCopyBtn.addEventListener('click', e => {
