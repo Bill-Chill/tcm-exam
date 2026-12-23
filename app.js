@@ -1720,24 +1720,19 @@
     }
     pendingSel = info;
     const rect = info.range.getBoundingClientRect();
+    const bw = floatBar.offsetWidth || 265;
+    floatBar.style.transform = '';
+    floatBar.style.bottom = 'auto';
+    floatBar.style.left = `${Math.min(window.innerWidth - bw - 8, Math.max(8, rect.left + rect.width / 2 - bw / 2))}px`;
     if (useTouchPos) {
-      // On iPad/Android: upper-half selection docks at top edge, lower-half selection docks at bottom edge
-      const isFs = document.body.classList.contains('focus-fullscreen');
+      // On iPad/Android: upper-half selection places bar right above selection; lower-half places bar right below selection
       const selMidY = (rect.top + rect.bottom) / 2;
-      floatBar.style.left = '50%';
-      floatBar.style.transform = 'translateX(-50%)';
       if (selMidY < window.innerHeight / 2) {
-        floatBar.style.top = isFs ? '14px' : '58px';
-        floatBar.style.bottom = 'auto';
+        floatBar.style.top = `${Math.max(52, rect.top - 48)}px`;
       } else {
-        floatBar.style.top = 'auto';
-        floatBar.style.bottom = isFs ? '18px' : '68px';
+        floatBar.style.top = `${Math.min(window.innerHeight - 105, rect.bottom + 14)}px`;
       }
     } else {
-      const bw = floatBar.offsetWidth || 265;
-      floatBar.style.transform = '';
-      floatBar.style.bottom = 'auto';
-      floatBar.style.left = `${Math.min(window.innerWidth - bw - 8, Math.max(8, rect.left + rect.width / 2 - bw / 2))}px`;
       floatBar.style.top = `${Math.max(52, rect.top - 44)}px`;
     }
     floatBar.style.display = 'flex';
