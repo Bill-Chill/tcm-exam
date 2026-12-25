@@ -1156,10 +1156,36 @@
     if (lb) {
       const id = lb.dataset.setLight;
       const val = lb.dataset.val;
-      state.lights[id] = val;
       state.reviewDue = state.reviewDue || {};
       const gap = val === 'red' ? 1 : (val === 'yellow' ? 3 : 14);
-      state.reviewDue[id] = addDaysStr(getTodayStr(), gap);
+      const dueStr = addDaysStr(getTodayStr(), gap);
+      const chObj = CHAPTERS.find(c => c.id === id);
+      if (chObj) {
+        // Chapter-level click -> sync all cards inside this chapter & deduplicate card reviewDue
+        state.lights[id] = val;
+        state.reviewDue[id] = dueStr;
+        (chObj.cards || []).forEach(card => {
+          state.lights[card.id] = val;
+          delete state.reviewDue[card.id];
+        });
+      } else {
+        // Card-level click -> update card & derive parent chapter light automatically
+        state.lights[id] = val;
+        state.reviewDue[id] = dueStr;
+        const parentCh = CHAPTERS.find(c => (c.cards || []).some(k => k.id === id));
+        if (parentCh) {
+          const vals = parentCh.cards.map(k => state.lights[k.id] || 'red');
+          const derived = vals.includes('red') ? 'red' : (vals.includes('yellow') ? 'yellow' : 'green');
+          state.lights[parentCh.id] = derived;
+          if (derived === 'green') {
+            state.reviewDue[parentCh.id] = addDaysStr(getTodayStr(), 14);
+            parentCh.cards.forEach(k => delete state.reviewDue[k.id]);
+          } else {
+            const pGap = derived === 'red' ? 1 : 3;
+            state.reviewDue[parentCh.id] = addDaysStr(getTodayStr(), pGap);
+          }
+        }
+      }
       saveState(true);
       renderCurrentPage();
       return;
