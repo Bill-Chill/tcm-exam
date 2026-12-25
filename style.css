@@ -505,3 +505,54 @@ body.focus-fullscreen .quiz-counter-bar { top: 8px; }
   padding: 8px 12px; font-size: 12.5px; color: #fecaca; white-space: nowrap;
 }
 #float-del-menu button:hover { background: #b91c1c; color: #fff; }
+/* Shared/Linked Annotations & One-Click Jump-Back Capsule */
+.anno-link-box {
+  background: #faf9f6; border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; margin-bottom: 10px;
+}
+.anno-link-box input {
+  width: 100%; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px;
+  font-size: 13px; background: #fff; outline: none; font-family: inherit;
+}
+.anno-link-box input:focus { border-color: var(--purple); }
+#anno-link-list {
+  max-height: 150px; overflow-y: auto; margin-top: 6px; display: none;
+  border: 1px solid var(--border); border-radius: 6px; background: #fff;
+}
+#anno-link-list.open { display: block; }
+.anno-link-opt {
+  padding: 7px 10px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 12.5px;
+}
+.anno-link-opt:last-child { border-bottom: none; }
+.anno-link-opt:hover { background: var(--primary-soft); }
+.anno-linked-badge {
+  display: none; align-items: center; justify-content: space-between; gap: 8px;
+  background: #ede9fe; color: #4c1d95; border: 1px solid #c4b5fd;
+  padding: 6px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 700; margin-bottom: 10px;
+}
+.tt-links {
+  margin-top: 9px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.2);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 12px;
+}
+.tt-link-pill {
+  background: rgba(255,255,255,0.16); color: #e0e7ff; border: 1px solid rgba(255,255,255,0.28);
+  padding: 2px 8px; border-radius: 12px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+}
+.tt-link-pill:hover { background: var(--purple); color: #fff; border-color: #c4b5fd; }
+#jump-back-pill {
+  position: fixed; right: 16px; bottom: 72px; z-index: 1650; display: none;
+  align-items: center; background: #1e1b4b; color: #fff; border-radius: 24px;
+  box-shadow: 0 6px 20px rgba(30,27,75,0.34); border: 1px solid rgba(255,255,255,0.22);
+  overflow: hidden;
+}
+body.focus-fullscreen #jump-back-pill { bottom: 18px; }
+#jump-back-go {
+  background: transparent; color: #fff; border: none; padding: 8px 13px;
+  font-size: 13px; font-weight: 700; cursor: pointer;
+}
+#jump-back-go:hover { background: var(--purple); }
+#jump-back-dismiss {
+  background: transparent; color: #cbd5e1; border: none; border-left: 1px solid rgba(255,255,255,0.2);
+  padding: 8px 11px; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+#jump-back-dismiss:hover { background: #dc2626; color: #fff; }
