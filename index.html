@@ -11,7 +11,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
   <title>中醫國考 零基礎至6月中通關全系統</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <div id="top-progress"></div>
@@ -59,6 +59,14 @@
     <button id="floating-hl-btn" type="button">🖍️ 螢光筆</button>
     <button id="floating-anno-btn" type="button">✏️ 添加批註</button>
     <button id="floating-copy-btn" type="button">📋 複製</button>
+    <div class="float-del-group" id="float-del-group" style="display:none;">
+      <button id="float-del-main" class="float-del-main" type="button">🗑️ 全部刪除</button>
+      <button id="float-del-arrow" class="float-del-arrow" type="button" title="選擇刪除標註或螢光筆">▾</button>
+      <div id="float-del-menu">
+        <button id="float-del-anno-only" type="button">🗑️ 刪除標註</button>
+        <button id="float-del-hl-only" type="button">🗑️ 刪除螢光筆</button>
+      </div>
+    </div>
   </div>
   <div id="copy-toast">✓ 已複製選取文字</div>
   <div id="anno-context-menu"></div>
@@ -142,9 +150,12 @@
       <h3 style="margin:0;color:var(--primary);font-size:16px;">✏️ 我的個人批註</h3>
       <button class="btn-tool" id="anno-drawer-close" type="button">✕ 關閉</button>
     </div>
+    <div class="anno-drawer-search-wrap">
+      <input type="search" id="anno-drawer-search" placeholder="🔍 搜尋批註內容、原文或頁碼..." autocomplete="off">
+    </div>
     <div class="drawer-body" id="anno-drawer-body"></div>
   </aside>
 
-  <script src="app.js?v=17"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>
