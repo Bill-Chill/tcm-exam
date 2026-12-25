@@ -1356,12 +1356,33 @@
         hits.push({ page: ch.page, title: `${ch.num}｜${ch.title}`, snip: blob.slice(Math.max(0, idx - 18), idx + q.length + 40) });
       }
     });
-    searchBox.innerHTML = hits.length
-      ? hits.slice(0, 12).map(h => `<div class="sr-item" data-goto="${h.page}"><div class="sr-title">第 ${h.page} 頁｜${h.title}</div><div class="sr-snip">...${h.snip}...</div></div>`).join('')
-      : '<div style="padding:12px;text-align:center;color:#6b7280;font-size:13px;">找不到符合的關鍵詞</div>';
+    const annoHits = [];
+    (state.annotations || []).forEach(a => {
+      const hay = ((a.note || '') + ' ' + (a.text || '') + ' ' + (a.pageTitle || '')).toLowerCase();
+      if (hay.includes(q)) {
+        annoHits.push({ id: a.id, page: a.pageNum, title: `✏️ 批註｜第 ${a.pageNum} 頁｜${a.pageTitle || ''}`, snip: (a.note || a.text || '').slice(0, 58) });
+      }
+    });
+    const combinedHtml = [
+      ...annoHits.slice(0, 6).map(a => `<div class="sr-item" data-sr-anno="${a.id}" data-sr-page="${a.page}"><div class="sr-title" style="color:var(--purple);">${escapeHtmlText(a.title)}</div><div class="sr-snip">${escapeHtmlText(a.snip)}</div></div>`),
+      ...hits.slice(0, 10).map(h => `<div class="sr-item" data-goto="${h.page}"><div class="sr-title">第 ${h.page} 頁｜${h.title}</div><div class="sr-snip">...${h.snip}...</div></div>`)
+    ].join('');
+    searchBox.innerHTML = combinedHtml || '<div style="padding:12px;text-align:center;color:#6b7280;font-size:13px;">找不到符合的關鍵詞或批註</div>';
     searchBox.style.display = 'block';
   });
-  document.addEventListener('click', e => { if (!e.target.closest('.search-wrap')) searchBox.style.display = 'none'; });
+  document.addEventListener('click', e => {
+    const sra = e.target.closest('[data-sr-anno]');
+    if (sra) {
+      searchBox.style.display = 'none';
+      goToPage(sra.dataset.srPage);
+      setTimeout(() => {
+        const sp = document.querySelector(`.user-anno[data-anno-id="${sra.dataset.srAnno}"]`);
+        if (sp) { sp.scrollIntoView({ behavior: 'smooth', block: 'center' }); sp.classList.add('flash-ring'); setTimeout(() => sp.classList.remove('flash-ring'), 1600); }
+      }, 120);
+      return;
+    }
+    if (!e.target.closest('.search-wrap')) searchBox.style.display = 'none';
+  });
 
   // ==================== SYNC MODAL UI ====================
   const syncModal = document.getElementById('sync-modal');
@@ -1702,6 +1723,76 @@
   let lastInputTouch = false;
   let selChangeTimer = null;
   let touchingFloatBar = false;
+  let pendingMarkHits = { annoIds: [], hlIds: [] };
+
+  const floatDelGroup = document.getElementById('float-del-group');
+  const floatDelMain = document.getElementById('float-del-main');
+  const floatDelArrow = document.getElementById('float-del-arrow');
+  const floatDelMenu = document.getElementById('float-del-menu');
+  const floatDelAnnoBtn = document.getElementById('float-del-anno-only');
+  const floatDelHlBtn = document.getElementById('float-del-hl-only');
+
+  function getIntersectingMarkIds(range) {
+    const annoIds = new Set(), hlIds = new Set();
+    if (!range) return { annoIds: [], hlIds: [] };
+    const root = range.commonAncestorContainer.nodeType === 3
+      ? range.commonAncestorContainer.parentElement
+      : range.commonAncestorContainer;
+    const scope = (root && root.closest('.annotatable')) || root;
+    if (!scope) return { annoIds: [], hlIds: [] };
+    scope.querySelectorAll('.user-anno[data-anno-id]').forEach(sp => {
+      try { if (range.intersectsNode(sp)) annoIds.add(sp.dataset.annoId); } catch (e) {}
+    });
+    scope.querySelectorAll('.user-hl[data-hl-id]').forEach(sp => {
+      try { if (range.intersectsNode(sp)) hlIds.add(sp.dataset.hlId); } catch (e) {}
+    });
+    return { annoIds: Array.from(annoIds), hlIds: Array.from(hlIds) };
+  }
+
+  function deleteMarksInSelection(annoIds, hlIds) {
+    (annoIds || []).forEach(id => {
+      unwrapAnno(id);
+      state.annotations = (state.annotations || []).filter(x => x.id !== id);
+    });
+    (hlIds || []).forEach(id => {
+      unwrapHl(id);
+      state.highlights = (state.highlights || []).filter(h => h.id !== id);
+    });
+    refreshAdjacentTints();
+    saveState(true);
+    renderAnnoDrawer();
+    floatDelMenu.classList.remove('open');
+    floatBar.style.display = 'none';
+    if (window.getSelection) window.getSelection().removeAllRanges();
+  }
+
+  if (floatDelMain) {
+    floatDelMain.addEventListener('click', e => {
+      e.stopPropagation();
+      deleteMarksInSelection(pendingMarkHits.annoIds, pendingMarkHits.hlIds);
+    });
+  }
+  if (floatDelArrow) {
+    floatDelArrow.addEventListener('click', e => {
+      e.stopPropagation();
+      floatDelMenu.classList.toggle('open');
+    });
+  }
+  if (floatDelAnnoBtn) {
+    floatDelAnnoBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      deleteMarksInSelection(pendingMarkHits.annoIds, []);
+    });
+  }
+  if (floatDelHlBtn) {
+    floatDelHlBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      deleteMarksInSelection([], pendingMarkHits.hlIds);
+    });
+  }
+  document.addEventListener('click', e => {
+    if (floatDelMenu && !e.target.closest('#float-del-group')) floatDelMenu.classList.remove('open');
+  });
 
   floatBar.addEventListener('mousedown', e => e.preventDefault());
   floatBar.addEventListener('touchstart', () => { touchingFloatBar = true; }, { passive: true });
@@ -1715,19 +1806,50 @@
     if (document.querySelector('.modal-bg.open')) { floatBar.style.display = 'none'; return; }
     const info = getSelInfo();
     if (!info) {
-      if (!touchingFloatBar) floatBar.style.display = 'none';
+      if (!touchingFloatBar) {
+        floatBar.style.display = 'none';
+        if (floatDelMenu) floatDelMenu.classList.remove('open');
+      }
       return;
     }
     pendingSel = info;
+    pendingMarkHits = getIntersectingMarkIds(info.range);
+    const hasA = pendingMarkHits.annoIds.length > 0;
+    const hasH = pendingMarkHits.hlIds.length > 0;
+    if (floatDelMenu) floatDelMenu.classList.remove('open');
+    if (floatDelGroup) {
+      if (hasA && hasH) {
+        floatDelGroup.style.display = 'inline-flex';
+        floatDelMain.textContent = '🗑️ 全部刪除';
+        floatDelArrow.style.display = 'inline-block';
+      } else if (hasA) {
+        floatDelGroup.style.display = 'inline-flex';
+        floatDelMain.textContent = '🗑️ 刪除標註';
+        floatDelArrow.style.display = 'none';
+      } else if (hasH) {
+        floatDelGroup.style.display = 'inline-flex';
+        floatDelMain.textContent = '🗑️ 刪除螢光筆';
+        floatDelArrow.style.display = 'none';
+      } else {
+        floatDelGroup.style.display = 'none';
+      }
+    }
+
     const rect = info.range.getBoundingClientRect();
-    const bw = floatBar.offsetWidth || 265;
+    const selMidY = (rect.top + rect.bottom) / 2;
+    const isUpperHalf = selMidY < window.innerHeight / 2;
+    floatBar.classList.toggle('menu-up', isUpperHalf);
+    floatBar.classList.toggle('menu-down', !isUpperHalf);
+    if (floatDelArrow) floatDelArrow.textContent = isUpperHalf ? '▴' : '▾';
+
+    floatBar.style.display = 'flex';
+    const bw = floatBar.offsetWidth || (hasA || hasH ? 375 : 265);
     floatBar.style.transform = '';
     floatBar.style.bottom = 'auto';
     floatBar.style.left = `${Math.min(window.innerWidth - bw - 8, Math.max(8, rect.left + rect.width / 2 - bw / 2))}px`;
     if (useTouchPos) {
       // On iPad/Android: upper-half selection places bar right above selection; lower-half places bar right below selection
-      const selMidY = (rect.top + rect.bottom) / 2;
-      if (selMidY < window.innerHeight / 2) {
+      if (isUpperHalf) {
         floatBar.style.top = `${Math.max(52, rect.top - 48)}px`;
       } else {
         floatBar.style.top = `${Math.min(window.innerHeight - 105, rect.bottom + 14)}px`;
@@ -1735,7 +1857,6 @@
     } else {
       floatBar.style.top = `${Math.max(52, rect.top - 44)}px`;
     }
-    floatBar.style.display = 'flex';
   }
 
   document.addEventListener('touchstart', e => {
@@ -1784,13 +1905,29 @@
     const sp = e.target.closest('.user-anno'), hl = e.target.closest('.user-hl'), sel = getSelInfo();
     if (sel) {
       e.preventDefault(); pendingSel = sel;
-      ctxMenu.innerHTML = '<div class="ctx-item" id="ctx-hl">🖍️ 螢光筆</div><div class="ctx-item" id="ctx-add">✏️ 添加批註</div><div class="ctx-item" id="ctx-copy">📋 複製</div>';
-      ctxMenu.style.left = `${Math.min(window.innerWidth - 155, e.clientX)}px`;
-      ctxMenu.style.top = `${Math.min(window.innerHeight - 120, e.clientY)}px`;
+      const hits = getIntersectingMarkIds(sel.range);
+      const hasA = hits.annoIds.length > 0, hasH = hits.hlIds.length > 0;
+      let extraDel = '';
+      if (hasA && hasH) {
+        extraDel = '<div class="ctx-item danger" id="ctx-del-all">🗑️ 全部刪除</div><div class="ctx-item danger" id="ctx-del-a">🗑️ 刪除標註</div><div class="ctx-item danger" id="ctx-del-h">🗑️ 刪除螢光筆</div>';
+      } else if (hasA) {
+        extraDel = '<div class="ctx-item danger" id="ctx-del-a">🗑️ 刪除標註</div>';
+      } else if (hasH) {
+        extraDel = '<div class="ctx-item danger" id="ctx-del-h">🗑️ 刪除螢光筆</div>';
+      }
+      ctxMenu.innerHTML = '<div class="ctx-item" id="ctx-hl">🖍️ 螢光筆</div><div class="ctx-item" id="ctx-add">✏️ 添加批註</div><div class="ctx-item" id="ctx-copy">📋 複製</div>' + extraDel;
+      ctxMenu.style.left = `${Math.min(window.innerWidth - 160, e.clientX)}px`;
+      ctxMenu.style.top = `${Math.min(window.innerHeight - (extraDel ? 210 : 120), e.clientY)}px`;
       ctxMenu.style.display = 'block';
       document.getElementById('ctx-hl').onclick = () => { ctxMenu.style.display = 'none'; addPureHighlight(pendingSel); };
       document.getElementById('ctx-add').onclick = () => { ctxMenu.style.display = 'none'; openAnnoModal(null, pendingSel); };
       document.getElementById('ctx-copy').onclick = () => { ctxMenu.style.display = 'none'; copyTextReliable(pendingSel.text); };
+      const bAll = document.getElementById('ctx-del-all');
+      if (bAll) bAll.onclick = () => { ctxMenu.style.display = 'none'; deleteMarksInSelection(hits.annoIds, hits.hlIds); };
+      const bA = document.getElementById('ctx-del-a');
+      if (bA) bA.onclick = () => { ctxMenu.style.display = 'none'; deleteMarksInSelection(hits.annoIds, []); };
+      const bH = document.getElementById('ctx-del-h');
+      if (bH) bH.onclick = () => { ctxMenu.style.display = 'none'; deleteMarksInSelection([], hits.hlIds); };
     } else if (sp) {
       e.preventDefault(); const aid = sp.dataset.annoId;
       ctxMenu.innerHTML = '<div class="ctx-item" id="ctx-edit">✏️ 編輯批註</div><div class="ctx-item danger" id="ctx-del">🗑️ 刪除批註</div>';
@@ -1968,13 +2105,27 @@
     return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   }
 
+  const annoSearchInput = document.getElementById('anno-drawer-search');
+  if (annoSearchInput) annoSearchInput.addEventListener('input', () => renderAnnoDrawer());
+
   function renderAnnoDrawer() {
     const body = document.getElementById('anno-drawer-body');
     if (!state.annotations.length) {
       body.innerHTML = '<p style="color:#6b7280;font-size:13.5px;text-align:center;margin-top:30px;">尚無批註。在正文中反白選字點擊「✏️ 添加批註」即可新增文字或貼上圖片！</p>';
       return;
     }
-    body.innerHTML = state.annotations.slice().reverse().map(a => `
+    const q = (annoSearchInput && annoSearchInput.value || '').trim().toLowerCase();
+    const list = state.annotations.slice().reverse().filter(a => {
+      if (!q) return true;
+      const hay = ((a.note || '') + ' ' + (a.text || '') + ' ' + (a.pageTitle || '') + ' 第' + a.pageNum + '頁').toLowerCase();
+      return hay.includes(q);
+    });
+    if (!list.length) {
+      body.innerHTML = '<p style="color:#6b7280;font-size:13.5px;text-align:center;margin-top:24px;">找不到符合「' + escapeHtmlText(q) + '」的批註</p>';
+      return;
+    }
+    const countTip = q ? `<div style="font-size:12px;color:var(--purple);font-weight:700;margin-bottom:8px;">找到 ${list.length} 筆符合的批註</div>` : '';
+    body.innerHTML = countTip + list.map(a => `
       <div class="drawer-item" data-jump-anno="${a.id}" data-jump-page="${a.pageNum}">
         <div style="font-size:11.5px;color:var(--purple);font-weight:700;display:flex;justify-content:space-between;">
           <span>第 ${a.pageNum} 頁｜${a.pageTitle}</span>
