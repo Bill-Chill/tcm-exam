@@ -11,7 +11,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
   <title>中醫國考 零基礎至6月中通關全系統</title>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <div id="top-progress"></div>
@@ -53,6 +53,10 @@
   <!-- Lightbox -->
   <div id="lightbox"><img src="" alt="放大檢視"></div>
   <button id="btn-exit-fullscreen" type="button">✕ 退出全螢幕</button>
+  <div id="jump-back-pill">
+    <button id="jump-back-go" type="button">↩ 返回原頁</button>
+    <button id="jump-back-dismiss" type="button" title="關閉並留在本頁">✕</button>
+  </div>
 
   <!-- Annotation UI -->
   <div id="floating-anno-bar">
@@ -77,6 +81,14 @@
     <div class="modal-box">
       <h3 id="anno-modal-title">新增個人批註</h3>
       <div id="anno-modal-quote" style="background:var(--primary-soft);color:#4c1d95;padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:10px;border-left:3px solid var(--purple);"></div>
+      <div class="anno-link-box" id="anno-link-box" style="display:none;">
+        <input type="search" id="anno-link-search" placeholder="🔗 選填：搜尋並連結至已寫過的批註 — 改一邊全處同步..." autocomplete="off">
+        <div id="anno-link-list"></div>
+      </div>
+      <div class="anno-linked-badge" id="anno-linked-badge">
+        <span id="anno-linked-text"></span>
+        <button class="btn-tool" id="anno-unlink-btn" type="button" style="padding:2px 7px;font-size:11.5px;">取消連結</button>
+      </div>
       <textarea id="anno-textarea" placeholder="輸入學習筆記，或直接 Ctrl+V 貼上截圖與圖片..."></textarea>
       <div id="anno-img-previews" class="anno-img-previews"></div>
       <div class="modal-actions">
@@ -156,6 +168,6 @@
     <div class="drawer-body" id="anno-drawer-body"></div>
   </aside>
 
-  <script src="app.js?v=18"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>
