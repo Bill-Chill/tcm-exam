@@ -873,6 +873,31 @@
     if (el) el.innerHTML = renderQuizCounterInner();
   }
 
+  let lastQuizScrollY = 0;
+  function syncQuizBarTop() {
+    const bar = document.getElementById('quiz-counter-bar');
+    if (!bar) return;
+    const hdr = document.querySelector('.app-header');
+    const h = (!document.body.classList.contains('focus-fullscreen') && hdr) ? (hdr.offsetHeight + 6) : 10;
+    bar.style.top = h + 'px';
+  }
+  window.addEventListener('scroll', () => {
+    const bar = document.getElementById('quiz-counter-bar');
+    if (!bar || state.currentPage !== 28) return;
+    syncQuizBarTop();
+    const curY = window.scrollY || 0;
+    const dy = curY - lastQuizScrollY;
+    if (curY < 60) {
+      bar.classList.remove('bar-hidden');
+    } else if (dy > 6) {
+      bar.classList.add('bar-hidden');
+    } else if (dy < -6) {
+      bar.classList.remove('bar-hidden');
+    }
+    lastQuizScrollY = curY;
+  }, { passive: true });
+  window.addEventListener('resize', syncQuizBarTop);
+
   document.addEventListener('click', (e) => {
     if (e.target.id === 'btn-copy-arena-page') {
       const cards = Array.from(mainEl.querySelectorAll('.mcq-card'));
@@ -925,6 +950,7 @@
     return `
 
 
+      <div class="quiz-counter-spacer"></div>
       <div class="quiz-counter-bar" id="quiz-counter-bar">
         <div class="quiz-counter-stats" id="quiz-counter-stats">${renderQuizCounterInner()}</div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -1109,6 +1135,7 @@
     }
     startChapterTimerIfActive();
     restoreAnnotationsForActivePage();
+    if (p === 28) { lastQuizScrollY = window.scrollY || 0; syncQuizBarTop(); }
     if (p === 28 && pendingArenaAutoScroll && EXAMS.length) { pendingArenaAutoScroll = false; scrollArenaToLatestProgress(); }
   }
 
