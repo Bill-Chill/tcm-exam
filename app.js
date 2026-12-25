@@ -418,19 +418,6 @@
     if (wb) wb.textContent = Object.keys(state.wrongBook || {}).filter(k => state.wrongBook[k]).length;
   }
 
-  // ==================== CLOZE TEST MODE ====================
-  const clozeModes = ['', 'cloze-ans', 'cloze-key', 'cloze-all'];
-  const clozeLabels = ['🎭 遮罩背誦：關', '🎭 遮答案方名', '🎭 遮關鍵藥組', '🎭 全部遮罩'];
-  let clozeIdx = 0;
-  const clozeBtn = document.getElementById('btn-cloze-mode');
-  clozeBtn.addEventListener('click', () => {
-    document.body.classList.remove('cloze-ans', 'cloze-key', 'cloze-all');
-    clozeIdx = (clozeIdx + 1) % clozeModes.length;
-    if (clozeModes[clozeIdx]) document.body.classList.add(clozeModes[clozeIdx]);
-    clozeBtn.textContent = clozeLabels[clozeIdx];
-    clozeBtn.classList.toggle('cloze-on', clozeIdx > 0);
-    document.querySelectorAll('.cloze.revealed').forEach(el => el.classList.remove('revealed'));
-  });
   document.addEventListener('click', (e) => {
     const cl = e.target.closest('.cloze');
     if (cl && clozeIdx > 0) cl.classList.toggle('revealed');
@@ -690,7 +677,7 @@
           </div>
           <div class="round-box r3">
             <h4>第 3 輪｜考前紅黃燈與錯題衝刺約 ${r3Days} 天</h4>
-            <p>開啟頂部「遮罩背誦模式 (Cloze Test)」，只看紅黃燈章節、把錯題本清零，考前 3 天連刷「第 30 頁考前速記」。</p>
+            <p>只看紅黃燈章節、把錯題本清零，考前 3 天連刷「第 30 頁考前速記」。</p>
           </div>
         </div>
       </div>
