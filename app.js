@@ -1374,11 +1374,7 @@
     const sra = e.target.closest('[data-sr-anno]');
     if (sra) {
       searchBox.style.display = 'none';
-      goToPage(sra.dataset.srPage);
-      setTimeout(() => {
-        const sp = document.querySelector(`.user-anno[data-anno-id="${sra.dataset.srAnno}"]`);
-        if (sp) { sp.scrollIntoView({ behavior: 'smooth', block: 'center' }); sp.classList.add('flash-ring'); setTimeout(() => sp.classList.remove('flash-ring'), 1600); }
-      }, 120);
+      jumpToAnnotationById(sra.dataset.srAnno, true);
       return;
     }
     if (!e.target.closest('.search-wrap')) searchBox.style.display = 'none';
@@ -1965,6 +1961,26 @@
       });
       tooltip.appendChild(wrap);
     }
+    if (a.groupId) {
+      const siblings = (state.annotations || []).filter(x => x.groupId === a.groupId && x.id !== a.id);
+      if (siblings.length) {
+        const lkWrap = document.createElement('div');
+        lkWrap.className = 'tt-links';
+        const lbl = document.createElement('span');
+        lbl.textContent = '🔗 同筆記出現於：';
+        lkWrap.appendChild(lbl);
+        siblings.forEach(sib => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'tt-link-pill';
+          btn.dataset.jumpLinkedAnno = sib.id;
+          const shortTitle = (sib.pageTitle || `第 ${sib.pageNum} 頁`).split('｜')[0];
+          btn.textContent = `${shortTitle}・${(sib.text || '').slice(0, 8)}`;
+          lkWrap.appendChild(btn);
+        });
+        tooltip.appendChild(lkWrap);
+      }
+    }
 
     tooltip.style.display = 'block';
     const rect = spanEl.getBoundingClientRect();
@@ -2012,6 +2028,14 @@
   tooltip.addEventListener('mouseleave', () => scheduleTooltipHide());
   tooltip.addEventListener('click', (e) => {
     e.stopPropagation();
+    const lkBtn = e.target.closest('[data-jump-linked-anno]');
+    if (lkBtn) {
+      clearTimeout(tooltipHideTimer);
+      tooltip.style.display = 'none';
+      activeTooltipAnnoId = null;
+      jumpToAnnotationById(lkBtn.dataset.jumpLinkedAnno, true);
+      return;
+    }
     const aid = activeTooltipAnnoId;
     clearTimeout(tooltipHideTimer);
     tooltip.style.display = 'none';
@@ -2019,19 +2043,196 @@
     if (aid) openAnnoModal(aid, null);
   });
 
+  let jumpBackStack = [];
+  const jumpBackPill = document.getElementById('jump-back-pill');
+  const jumpBackGo = document.getElementById('jump-back-go');
+  const jumpBackDismiss = document.getElementById('jump-back-dismiss');
+
+  function updateJumpBackPill() {
+    if (!jumpBackPill || !jumpBackGo) return;
+    if (!jumpBackStack.length) {
+      jumpBackPill.style.display = 'none';
+      return;
+    }
+    const top = jumpBackStack[jumpBackStack.length - 1];
+    jumpBackGo.textContent = `↩ 返回第 ${top.pageNum} 頁`;
+    jumpBackPill.style.display = 'inline-flex';
+  }
+
+  function pushJumpOrigin() {
+    jumpBackStack.push({
+      pageNum: state.currentPage || 1,
+      scrollY: window.scrollY || 0,
+      arenaSnap: Object.assign({}, arenaState)
+    });
+    if (jumpBackStack.length > 20) jumpBackStack.shift();
+    updateJumpBackPill();
+  }
+
+  function jumpToAnnotationById(annoId, recordOrigin = true) {
+    const target = (state.annotations || []).find(x => x.id === annoId);
+    if (!target) return;
+    if (recordOrigin) pushJumpOrigin();
+    // If target annotation is on Page 28 (Arena), switch filter/page so the question is visible
+    if (target.pageNum === 28 && target.pageId && target.pageId.startsWith('mcq-')) {
+      const qid = target.pageId.slice(4);
+      const findInList = (list) => list.findIndex(q => q.id === qid);
+      let filtered = EXAMS.filter(q => {
+        if (arenaState.era === 'recent5' && q.y < 110) return false;
+        if (arenaState.era === 'old5' && q.y >= 110) return false;
+        if (arenaState.subject !== 'ALL' && q.sub !== arenaState.subject) return false;
+        if (arenaState.session !== 'ALL' && q.s !== arenaState.session) return false;
+        return true;
+      });
+      let idx = findInList(filtered);
+      if (idx === -1) {
+        arenaState = { era: 'all', subject: 'ALL', session: 'ALL', pageIdx: 0 };
+        filtered = EXAMS;
+        idx = findInList(filtered);
+      }
+      if (idx !== -1) arenaState.pageIdx = Math.floor(idx / 15);
+      pendingArenaAutoScroll = false;
+      state.currentPage = 28;
+      renderCurrentPage();
+      hideFloatingUI();
+    } else {
+      goToPage(target.pageNum);
+    }
+    setTimeout(() => {
+      const sp = document.querySelector(`.user-anno[data-anno-id="${target.id}"]`);
+      if (sp) {
+        sp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        sp.classList.add('flash-ring');
+        setTimeout(() => sp.classList.remove('flash-ring'), 1800);
+      }
+    }, 130);
+  }
+
+  if (jumpBackGo) {
+    jumpBackGo.addEventListener('click', () => {
+      const prev = jumpBackStack.pop();
+      updateJumpBackPill();
+      if (!prev) return;
+      if (prev.pageNum === 28 && prev.arenaSnap) {
+        arenaState = Object.assign({}, prev.arenaSnap);
+        pendingArenaAutoScroll = false;
+        state.currentPage = 28;
+        renderCurrentPage();
+        hideFloatingUI();
+      } else {
+        goToPage(prev.pageNum);
+      }
+      setTimeout(() => window.scrollTo({ top: prev.scrollY, behavior: 'smooth' }), 60);
+    });
+  }
+  if (jumpBackDismiss) {
+    jumpBackDismiss.addEventListener('click', () => {
+      jumpBackStack = [];
+      updateJumpBackPill();
+    });
+  }
+
+  // Linked/Shared Annotation Picker inside Anno Modal
+  let linkedGroupId = null;
+  const annoLinkBox = document.getElementById('anno-link-box');
+  const annoLinkSearch = document.getElementById('anno-link-search');
+  const annoLinkList = document.getElementById('anno-link-list');
+  const annoLinkedBadge = document.getElementById('anno-linked-badge');
+  const annoLinkedText = document.getElementById('anno-linked-text');
+  const annoUnlinkBtn = document.getElementById('anno-unlink-btn');
+
+  function getUniqueNoteTemplates() {
+    const seen = new Set();
+    const out = [];
+    (state.annotations || []).slice().reverse().forEach(a => {
+      const key = a.groupId || a.id;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const count = a.groupId ? (state.annotations || []).filter(x => x.groupId === a.groupId).length : 1;
+      out.push({ key, anno: a, count });
+    });
+    return out;
+  }
+
+  function renderLinkOptions() {
+    if (!annoLinkList) return;
+    const q = (annoLinkSearch && annoLinkSearch.value || '').trim().toLowerCase();
+    const all = getUniqueNoteTemplates().filter(item => {
+      if (!q) return true;
+      const a = item.anno;
+      return ((a.note || '') + ' ' + (a.text || '') + ' ' + (a.pageTitle || '')).toLowerCase().includes(q);
+    });
+    if (!all.length) {
+      annoLinkList.innerHTML = '<div style="padding:8px 10px;color:var(--muted);font-size:12.5px;">找不到符合的已有批註</div>';
+    } else {
+      annoLinkList.innerHTML = all.slice(0, 12).map(it => {
+        const a = it.anno;
+        const preview = (a.note || '圖片批註').replace(/\s+/g, ' ').slice(0, 42);
+        return `<div class="anno-link-opt" data-pick-link-id="${a.id}"><div style="font-weight:700;color:var(--primary);">${escapeHtmlText((a.text || '').slice(0, 26))} <span style="font-weight:400;color:var(--muted);">— ${escapeHtmlText((a.pageTitle || '').split('｜')[0])}${it.count > 1 ? `・共 ${it.count} 處` : ''}</span></div><div style="color:var(--muted);">${escapeHtmlText(preview)}</div></div>`;
+      }).join('');
+    }
+    annoLinkList.classList.add('open');
+  }
+
+  if (annoLinkSearch) {
+    annoLinkSearch.addEventListener('focus', renderLinkOptions);
+    annoLinkSearch.addEventListener('input', renderLinkOptions);
+  }
+  if (annoLinkList) {
+    annoLinkList.addEventListener('click', e => {
+      const opt = e.target.closest('[data-pick-link-id]');
+      if (!opt) return;
+      const src = (state.annotations || []).find(x => x.id === opt.dataset.pickLinkId);
+      if (!src) return;
+      if (!src.groupId) src.groupId = 'g_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      linkedGroupId = src.groupId;
+      annoText.value = src.note || '';
+      draftImages = Array.isArray(src.images) ? src.images.slice() : [];
+      renderDraftImages();
+      annoLinkList.classList.remove('open');
+      annoLinkSearch.value = '';
+      if (annoLinkedBadge && annoLinkedText) {
+        annoLinkedText.textContent = `🔗 已連結至共用筆記「${(src.text || '').slice(0, 14)}」— 改一邊即全部同步`;
+        annoLinkedBadge.style.display = 'flex';
+      }
+    });
+  }
+  if (annoUnlinkBtn) {
+    annoUnlinkBtn.addEventListener('click', () => {
+      linkedGroupId = null;
+      if (annoLinkedBadge) annoLinkedBadge.style.display = 'none';
+    });
+  }
+
   function openAnnoModal(aid, sel) {
     editingId = aid;
+    linkedGroupId = null;
+    if (annoLinkList) annoLinkList.classList.remove('open');
+    if (annoLinkSearch) annoLinkSearch.value = '';
+    if (annoLinkedBadge) annoLinkedBadge.style.display = 'none';
+
     if (aid) {
       const a = state.annotations.find(x => x.id === aid); if (!a) return;
       document.getElementById('anno-modal-title').textContent = '編輯個人批註';
       annoQuote.textContent = `「${a.text}」`; annoText.value = a.note || '';
       draftImages = Array.isArray(a.images) ? a.images.slice() : [];
       annoDelBtn.style.display = 'inline-block';
+      if (annoLinkBox) annoLinkBox.style.display = 'none';
+      if (a.groupId) {
+        const sibCnt = (state.annotations || []).filter(x => x.groupId === a.groupId && x.id !== a.id).length;
+        if (sibCnt > 0 && annoLinkedBadge && annoLinkedText) {
+          annoLinkedText.textContent = `🔗 此批註與另外 ${sibCnt} 處共用 — 修改會同步更新全部位置`;
+          annoLinkedBadge.style.display = 'flex';
+          if (annoUnlinkBtn) annoUnlinkBtn.style.display = 'none';
+        }
+      }
     } else if (sel) {
       document.getElementById('anno-modal-title').textContent = '新增個人批註';
       annoQuote.textContent = `「${sel.text}」`; annoText.value = '';
       draftImages = [];
       annoDelBtn.style.display = 'none';
+      if (annoLinkBox) annoLinkBox.style.display = (state.annotations && state.annotations.length) ? 'block' : 'none';
+      if (annoUnlinkBtn) annoUnlinkBtn.style.display = 'inline-block';
     }
     initDraftNote = annoText.value.trim();
     initDraftImgsJson = JSON.stringify(draftImages);
@@ -2044,15 +2245,29 @@
     if (!note && draftImages.length === 0) { alert('請輸入批註文字或貼上圖片！'); return false; }
     if (editingId) {
       const a = state.annotations.find(x => x.id === editingId);
-      if (a) { a.note = note; a.images = draftImages.slice(); }
+      if (a) {
+        a.note = note; a.images = draftImages.slice();
+        if (a.groupId) {
+          state.annotations.forEach(x => {
+            if (x.groupId === a.groupId) { x.note = note; x.images = draftImages.slice(); }
+          });
+        }
+      }
     } else if (pendingSel) {
       const id = 'a_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
       wrapRangeSafe(pendingSel.range, id);
-      state.annotations.push({
+      const newObj = {
         id, pageId: pendingSel.pageId, pageNum: pendingSel.pageNum, pageTitle: pendingSel.pageTitle,
         text: pendingSel.text, prefix: pendingSel.prefix, suffix: pendingSel.suffix,
         note, images: draftImages.slice()
-      });
+      };
+      if (linkedGroupId) {
+        newObj.groupId = linkedGroupId;
+        state.annotations.forEach(x => {
+          if (x.groupId === linkedGroupId) { x.note = note; x.images = draftImages.slice(); }
+        });
+      }
+      state.annotations.push(newObj);
       window.getSelection().removeAllRanges();
     }
     refreshAdjacentTints(); saveState(true); renderAnnoDrawer(); annoModal.classList.remove('open');
@@ -2143,11 +2358,8 @@
     if (d) { e.stopPropagation(); deleteAnno(d.dataset.delAnno); return; }
     const it = e.target.closest('[data-jump-anno]');
     if (it) {
-      goToPage(it.dataset.jumpPage); closeAllDrawers();
-      setTimeout(() => {
-        const sp = document.querySelector(`.user-anno[data-anno-id="${it.dataset.jumpAnno}"]`);
-        if (sp) { sp.scrollIntoView({ behavior: 'smooth', block: 'center' }); sp.classList.add('flash-ring'); setTimeout(() => sp.classList.remove('flash-ring'), 1600); }
-      }, 120);
+      closeAllDrawers();
+      jumpToAnnotationById(it.dataset.jumpAnno, true);
     }
   });
 
