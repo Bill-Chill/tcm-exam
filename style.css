@@ -474,3 +474,34 @@ body.focus-fullscreen .quiz-counter-bar { top: 8px; }
 /* Enlarged annotation hover tooltip images (x 4/3) */
 #anno-tooltip { max-width: min(1160px, 95vw); }
 #anno-tooltip .tt-imgs img { max-width: min(580px, 90vw); max-height: min(480px, 75vh); }
+/* Annotation drawer search bar */
+.anno-drawer-search-wrap { padding: 8px 14px; border-bottom: 1px solid var(--border); background: #faf9f6; }
+#anno-drawer-search {
+  width: 100%; padding: 7px 11px; border: 1px solid var(--border); border-radius: 18px;
+  font-size: 13px; background: #fff; outline: none; font-family: inherit;
+}
+#anno-drawer-search:focus { border-color: var(--purple); }
+/* Smart delete split-button inside floating annotation bar */
+.float-del-group {
+  position: relative; display: inline-flex; align-items: center;
+  border-left: 1px solid rgba(255,255,255,0.22); margin-left: 2px; padding-left: 3px;
+}
+#floating-anno-bar button.float-del-main { color: #fca5a5; }
+#floating-anno-bar button.float-del-main:hover { background: #b91c1c; color: #fff; }
+#floating-anno-bar button.float-del-arrow {
+  padding: 5px 7px; color: #fca5a5; font-size: 11px; margin-left: -2px;
+}
+#floating-anno-bar button.float-del-arrow:hover { background: #b91c1c; color: #fff; }
+#float-del-menu {
+  position: absolute; right: 0; display: none; min-width: 128px;
+  background: #1e1b4b; border: 1px solid rgba(255,255,255,0.22); border-radius: 10px;
+  box-shadow: 0 8px 22px rgba(0,0,0,0.35); overflow: hidden; z-index: 1620;
+}
+#float-del-menu.open { display: block; }
+#floating-anno-bar.menu-up #float-del-menu { bottom: calc(100% + 7px); top: auto; }
+#floating-anno-bar.menu-down #float-del-menu { top: calc(100% + 7px); bottom: auto; }
+#float-del-menu button {
+  display: block; width: 100%; text-align: left; border-radius: 0;
+  padding: 8px 12px; font-size: 12.5px; color: #fecaca; white-space: nowrap;
+}
+#float-del-menu button:hover { background: #b91c1c; color: #fff; }
