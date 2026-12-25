@@ -338,11 +338,21 @@
   }
 
   async function pullFromGist(silent = true) {
-    if (!syncCfg.token || !syncCfg.gistId) return;
+    if (!silent) {
+      const tIn = document.getElementById('sync-token');
+      const gIn = document.getElementById('sync-gist-id');
+      if (tIn && tIn.value.trim()) syncCfg.token = tIn.value.trim();
+      if (gIn && gIn.value.trim()) syncCfg.gistId = gIn.value.trim();
+    }
+    if (!syncCfg.token || !syncCfg.gistId) {
+      if (!silent) alert('請先填入 GitHub Token 與 Gist ID 再點擊立即拉取！');
+      return;
+    }
     setSyncPill('🔄 雲端同步中', '');
     try {
-      const res = await fetch(`https://api.github.com/gists/${syncCfg.gistId}`, {
-        headers: { 'Authorization': `token ${syncCfg.token}`, 'Accept': 'application/vnd.github.v3+json' }
+      const res = await fetch(`https://api.github.com/gists/${syncCfg.gistId}?t=${Date.now()}`, {
+        headers: { 'Authorization': `token ${syncCfg.token}`, 'Accept': 'application/vnd.github.v3+json' },
+        cache: 'no-store'
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
@@ -354,6 +364,15 @@
         renderCurrentPage();
       }
       setSyncPill('☁️ 已雲端同步', 'sync-ok');
+      if (!silent) {
+        syncModal.classList.remove('open');
+        const aCnt = (state.annotations || []).length;
+        const hCnt = (state.highlights || []).length;
+        copyToast.textContent = `✅ 已從雲端拉取最新進度 — 批註 ${aCnt} 筆・螢光筆 ${hCnt} 筆`;
+        copyToast.style.display = 'block';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { copyToast.style.display = 'none'; }, 2800);
+      }
     } catch (e) {
       setSyncPill('📴 離線暫存', 'sync-warn');
       if (!silent) alert('雲端拉取失敗：' + e.message);
@@ -783,6 +802,10 @@
         ${cardsHtml}
       </div>
       ${hotQsHtml}
+      <div class="ch-footer-lights">
+        <span>🚦 本章讀完熟練度標記 — ${ch.num}</span>
+        ${lightButtonsHtml(ch.id)}
+      </div>
     `;
   }
 
@@ -987,10 +1010,11 @@
   }
 
   function renderCheatSheet() {
+    const html = (state.cardEdits && state.cardEdits['cheatsheet']) || CHEATSHEET;
     return `
       <div class="annotatable" data-anno-container="cheatsheet">
         <h2 class="ch-title">⚡ 考前最後一分鐘速記 — 十科核心數字、禁忌與口訣</h2>
-        ${CHEATSHEET}
+        ${html}
       </div>
     `;
   }
@@ -1079,10 +1103,6 @@
         ghTopBtn.href = `https://github.com/${repo}/edit/${br}/chapters/${CHAPTERS[p - 2].id}.md`;
         ghTopBtn.textContent = '📝 GitHub 編輯本章';
         ghTopBtn.style.display = 'inline-flex';
-      } else if (repo && p === 30) {
-        ghTopBtn.href = `https://github.com/${repo}/edit/${br}/data/cheatsheet.html`;
-        ghTopBtn.textContent = '📝 GitHub 編輯速記';
-        ghTopBtn.style.display = 'inline-flex';
       } else {
         ghTopBtn.style.display = 'none';
       }
@@ -1127,8 +1147,12 @@
   document.addEventListener('click', (e) => {
     const gt = e.target.closest('[data-goto]');
     if (gt) {
+      const targetPage = Number(gt.dataset.goto) || 1;
+      if (gt.closest('.app-header') && targetPage !== state.currentPage) {
+        pushJumpOrigin();
+      }
       const targetElId = gt.dataset.scrollEl || '';
-      goToPage(gt.dataset.goto);
+      goToPage(targetPage);
       closeAllDrawers();
       if (targetElId) {
         setTimeout(() => {
@@ -2391,10 +2415,9 @@
     return btoa(bin);
   }
 
-  async function commitChapterToGitHub(ch) {
+  async function commitFileToGitHub(path, contentStr, message) {
     if (!syncCfg.token || !syncCfg.repo) return { ok: false, reason: 'no_repo' };
     const branch = syncCfg.branch || 'main';
-    const path = `chapters/${ch.id}.md`;
     const apiUrl = `https://api.github.com/repos/${syncCfg.repo}/contents/${path}`;
     try {
       let sha = undefined;
@@ -2405,7 +2428,6 @@
         const info = await getRes.json();
         sha = info.sha;
       }
-      const mdContent = serializeChapterToMarkdown(ch);
       const putRes = await fetch(apiUrl, {
         method: 'PUT',
         headers: {
@@ -2414,8 +2436,8 @@
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          message: `Edit ${ch.id} ${ch.title} via web`,
-          content: utf8ToBase64(mdContent),
+          message,
+          content: utf8ToBase64(contentStr),
           branch,
           sha
         })
@@ -2430,15 +2452,32 @@
     }
   }
 
+  async function commitChapterToGitHub(ch) {
+    return commitFileToGitHub(`chapters/${ch.id}.md`, serializeChapterToMarkdown(ch), `Edit ${ch.id} ${ch.title} via web`);
+  }
+
   function openContentEditor(targetStr) {
     const parts = targetStr.split(':');
     const mode = parts[0];
+    state.cardEdits = state.cardEdits || {};
+    if (mode === 'cheatsheet') {
+      activeEditTarget = { mode: 'cheatsheet', chId: '', cardId: '' };
+      editTitleEl.textContent = '✏️ 編輯考前最後一分鐘速記';
+      const curHtml = state.cardEdits['cheatsheet'] || CHEATSHEET || '';
+      editFieldsWrap.innerHTML = `
+        <label>考前速記 HTML 內容</label>
+        <textarea id="ed-cheatsheet" class="tall" style="min-height:260px;font-family:monospace;font-size:12.5px;"></textarea>
+      `;
+      document.getElementById('ed-cheatsheet').value = curHtml;
+      editResetBtn.style.display = state.cardEdits['cheatsheet'] ? 'inline-flex' : 'none';
+      editModal.classList.add('open');
+      return;
+    }
     const chId = parts[1];
     const cardId = parts[2] || '';
     const ch = CHAPTERS.find(x => x.id === chId);
     if (!ch) return;
     activeEditTarget = { mode, chId, cardId };
-    state.cardEdits = state.cardEdits || {};
 
     if (mode === 'intro') {
       editTitleEl.textContent = `✏️ 編輯零基礎導讀 — ${ch.num}`;
@@ -2491,9 +2530,9 @@
 
   editResetBtn.addEventListener('click', () => {
     if (!activeEditTarget) return;
-    const key = activeEditTarget.mode === 'intro'
-      ? 'intro:' + activeEditTarget.chId
-      : 'card:' + activeEditTarget.cardId;
+    const key = activeEditTarget.mode === 'cheatsheet'
+      ? 'cheatsheet'
+      : (activeEditTarget.mode === 'intro' ? 'intro:' + activeEditTarget.chId : 'card:' + activeEditTarget.cardId);
     if (state.cardEdits && state.cardEdits[key]) {
       delete state.cardEdits[key];
       saveState(true);
@@ -2508,9 +2547,39 @@
 
   editSaveBtn.addEventListener('click', async () => {
     if (!activeEditTarget) return;
+    state.cardEdits = state.cardEdits || {};
+
+    if (activeEditTarget.mode === 'cheatsheet') {
+      const val = document.getElementById('ed-cheatsheet').value.trim();
+      CHEATSHEET = val;
+      state.cardEdits['cheatsheet'] = val;
+      saveState(true);
+      renderCurrentPage();
+      editModal.classList.remove('open');
+      if (syncCfg.token && syncCfg.repo) {
+        copyToast.textContent = '⏳ 正在提交速記修改到 GitHub...';
+        copyToast.style.display = 'block';
+        const res = await commitFileToGitHub('data/cheatsheet.html', val + '\n', 'Edit cheatsheet via web');
+        if (res.ok) {
+          delete state.cardEdits['cheatsheet'];
+          saveState(true);
+          copyToast.textContent = '✅ 已自動提交速記到 GitHub！約 30 秒後同步至全部裝置';
+        } else {
+          copyToast.textContent = '✅ 已存本機與 Gist — GitHub 提交未成功，請確認 Token 含 repo 權限';
+        }
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { copyToast.style.display = 'none'; }, 3200);
+      } else {
+        copyToast.textContent = '✅ 已儲存速記並同步至 Gist 雲端';
+        copyToast.style.display = 'block';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { copyToast.style.display = 'none'; }, 2200);
+      }
+      return;
+    }
+
     const ch = CHAPTERS.find(x => x.id === activeEditTarget.chId);
     if (!ch) return;
-    state.cardEdits = state.cardEdits || {};
 
     if (activeEditTarget.mode === 'intro') {
       const val = document.getElementById('ed-intro').value.trim();
