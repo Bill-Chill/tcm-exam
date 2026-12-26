@@ -326,14 +326,23 @@
     Object.keys(localSt.studyTime || {}).forEach(k => {
       merged.studyTime[k] = Math.max(merged.studyTime[k] || 0, localSt.studyTime[k] || 0);
     });
-    // Merge highlights & annotations by id
+    // Merge highlights & annotations by id (respecting anchorVer, per-item updatedAt, and useRemoteNewer)
+    const pickBetterMark = (l, r) => {
+      if (!l) return r;
+      if (!r) return l;
+      const lv = l.anchorVer || 0, rv = r.anchorVer || 0;
+      if (rv !== lv) return rv > lv ? r : l;
+      const lt = l.updatedAt || 0, rt = r.updatedAt || 0;
+      if (rt !== lt) return rt > lt ? r : l;
+      return useRemoteNewer ? r : l;
+    };
     const hMap = new Map();
     (remoteSt.highlights || []).forEach(h => hMap.set(h.id, h));
-    (localSt.highlights || []).forEach(h => hMap.set(h.id, h));
+    (localSt.highlights || []).forEach(h => hMap.set(h.id, pickBetterMark(h, hMap.get(h.id))));
     merged.highlights = Array.from(hMap.values());
     const map = new Map();
     (remoteSt.annotations || []).forEach(a => map.set(a.id, a));
-    (localSt.annotations || []).forEach(a => map.set(a.id, a));
+    (localSt.annotations || []).forEach(a => map.set(a.id, pickBetterMark(a, map.get(a.id))));
     merged.annotations = Array.from(map.values());
     merged.updatedAt = Math.max(localSt.updatedAt || 0, remoteSt.updatedAt || 0);
     return merged;
@@ -421,7 +430,7 @@
   }
 
   function saveState(triggerCloud = true) {
-    state.updatedAt = Date.now();
+    if (triggerCloud) state.updatedAt = Date.now();
     if (storageOk) {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
     }
@@ -438,11 +447,6 @@
     const wb = document.getElementById('badge-wrong-count');
     if (wb) wb.textContent = Object.keys(state.wrongBook || {}).filter(k => state.wrongBook[k]).length;
   }
-
-  document.addEventListener('click', (e) => {
-    const cl = e.target.closest('.cloze');
-    if (cl && clozeIdx > 0) cl.classList.toggle('revealed');
-  });
 
   // ==================== LAZY PAGE RENDERER (30 PAGES) ====================
   const mainEl = document.getElementById('lazy-stage');
@@ -1718,7 +1722,37 @@
       let idx = -1;
       if (p && s) { const m = full.indexOf(p + t + s); if (m !== -1) idx = m + p.length; }
       if (idx === -1 && p) { const m = full.indexOf(p + t); if (m !== -1) idx = m + p.length; }
-      if (idx === -1) idx = full.indexOf(t);
+      if (idx === -1 && s) { const m = full.indexOf(t + s); if (m !== -1) idx = m; }
+      if (idx === -1) {
+        const cands = [];
+        let pos = full.indexOf(t);
+        while (pos !== -1) { cands.push(pos); pos = full.indexOf(t, pos + 1); }
+        if (cands.length === 1) {
+          idx = cands[0];
+        } else if (cands.length > 1) {
+          let bestIdx = cands[0], bestScore = -1;
+          cands.forEach(c => {
+            const left = full.slice(Math.max(0, c - 36), c);
+            const right = full.slice(c + t.length, c + t.length + 36);
+            let sc = 0, k = 0, j = 0;
+            while (k < p.length && k < left.length && p[p.length - 1 - k] === left[left.length - 1 - k]) k++;
+            while (j < s.length && j < right.length && s[j] === right[j]) j++;
+            sc += (k + j) * 4;
+            for (let b = 0; b + 1 < p.length; b++) {
+              const bg = p.slice(b, b + 2).trim();
+              if (bg.length === 2 && left.includes(bg)) sc += 2;
+            }
+            for (let b = 0; b + 1 < s.length; b++) {
+              const bg = s.slice(b, b + 2).trim();
+              if (bg.length === 2 && right.includes(bg)) sc += 2;
+            }
+            for (let b = 0; b < p.length; b++) { if (p[b].trim() && left.includes(p[b])) sc += 0.5; }
+            for (let b = 0; b < s.length; b++) { if (s[b].trim() && right.includes(s[b])) sc += 0.5; }
+            if (sc > bestScore) { bestScore = sc; bestIdx = c; }
+          });
+          idx = bestIdx;
+        }
+      }
       if (idx === -1) return;
       const endIdx = idx + t.length;
       const st = nodes.find(x => idx >= x.start && idx < x.end);
@@ -2405,25 +2439,27 @@
     if (editingId) {
       const a = state.annotations.find(x => x.id === editingId);
       if (a) {
-        a.note = note; a.images = draftImages.slice();
+        const nowTs = Date.now();
+        a.note = note; a.images = draftImages.slice(); a.updatedAt = nowTs;
         if (a.groupId) {
           state.annotations.forEach(x => {
-            if (x.groupId === a.groupId) { x.note = note; x.images = draftImages.slice(); }
+            if (x.groupId === a.groupId) { x.note = note; x.images = draftImages.slice(); x.updatedAt = nowTs; }
           });
         }
       }
     } else if (pendingSel) {
-      const id = 'a_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      const nowTs = Date.now();
+      const id = 'a_' + nowTs + '_' + Math.random().toString(36).slice(2, 6);
       wrapRangeSafe(pendingSel.range, id);
       const newObj = {
         id, pageId: pendingSel.pageId, pageNum: pendingSel.pageNum, pageTitle: pendingSel.pageTitle,
         text: pendingSel.text, prefix: pendingSel.prefix, suffix: pendingSel.suffix,
-        note, images: draftImages.slice()
+        note, images: draftImages.slice(), updatedAt: nowTs
       };
       if (linkedGroupId) {
         newObj.groupId = linkedGroupId;
         state.annotations.forEach(x => {
-          if (x.groupId === linkedGroupId) { x.note = note; x.images = draftImages.slice(); }
+          if (x.groupId === linkedGroupId) { x.note = note; x.images = draftImages.slice(); x.updatedAt = nowTs; }
         });
       }
       state.annotations.push(newObj);
