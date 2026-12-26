@@ -1777,8 +1777,10 @@
       const pid = container.dataset.annoContainer;
       if (!pid) return;
       const dismissed = state.dismissedMarks || {};
-      Array.from(container.querySelectorAll('mark')).forEach((mk, idx) => {
-        const mid = `${pid}:m${idx}`;
+      // Clean up legacy index-based mark keys (e.g., ch06:m0) so they never hide formula marks
+      Object.keys(dismissed).forEach(k => { if (/:m\d+$/.test(k)) delete dismissed[k]; });
+      Array.from(container.querySelectorAll('mark')).forEach((mk) => {
+        const mid = `${pid}:f:${(mk.textContent || '').trim()}`;
         mk.dataset.presetMarkId = mid;
         if (dismissed[mid]) {
           const p = mk.parentNode;
