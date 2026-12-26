@@ -1979,6 +1979,30 @@
     window.getSelection().removeAllRanges();
   });
 
+  function buildSelInfoFromElements(firstEl, lastEl) {
+    if (!firstEl || !lastEl) return null;
+    const c1 = firstEl.closest('.annotatable');
+    if (!c1) return null;
+    const range = document.createRange();
+    range.setStartBefore(firstEl);
+    range.setEndAfter(lastEl);
+    const rawText = range.toString();
+    if (!rawText.trim()) return null;
+    const full = c1.textContent || '';
+    const pre = document.createRange();
+    pre.selectNodeContents(c1);
+    pre.setEnd(range.startContainer, range.startOffset);
+    const idx = pre.toString().length;
+    const mcqCard = c1.closest('.mcq-card');
+    const pTitle = mcqCard ? `題目 ${mcqCard.dataset.mcqId}` : getPageTitle(state.currentPage);
+    return {
+      range, pageId: c1.dataset.annoContainer, pageNum: state.currentPage,
+      pageTitle: pTitle, text: rawText,
+      prefix: full.slice(Math.max(0, idx - 26), idx),
+      suffix: full.slice(idx + rawText.length, idx + rawText.length + 26)
+    };
+  }
+
   function dismissPresetMark(mid) {
     unwrapBySelector(`mark[data-preset-mark-id="${mid}"]`);
     state.dismissedMarks = state.dismissedMarks || {};
@@ -1989,19 +2013,31 @@
 
   function showPresetMarkMenu(markEl, clientX, clientY) {
     const mid = markEl.dataset.presetMarkId;
-    ctxMenu.innerHTML = '<div class="ctx-item danger" id="ctx-del-hl">🗑️ 移除螢光筆</div>';
-    ctxMenu.style.left = `${Math.min(window.innerWidth - 155, Math.max(12, clientX))}px`;
-    ctxMenu.style.top = `${Math.min(window.innerHeight - 60, Math.max(12, clientY))}px`;
+    ctxMenu.innerHTML = '<div class="ctx-item" id="ctx-anno-hl">✏️ 在此範圍添加批註</div><div class="ctx-item danger" id="ctx-del-hl">🗑️ 移除螢光筆</div>';
+    ctxMenu.style.left = `${Math.min(window.innerWidth - 175, Math.max(12, clientX))}px`;
+    ctxMenu.style.top = `${Math.min(window.innerHeight - 95, Math.max(12, clientY))}px`;
     ctxMenu.style.display = 'block';
+    document.getElementById('ctx-anno-hl').onclick = () => {
+      ctxMenu.style.display = 'none';
+      const info = buildSelInfoFromElements(markEl, markEl);
+      if (info) { pendingSel = info; openAnnoModal(null, info); }
+    };
     document.getElementById('ctx-del-hl').onclick = () => { ctxMenu.style.display = 'none'; dismissPresetMark(mid); };
   }
 
   function showHlMenu(hlSpan, clientX, clientY) {
     const hid = hlSpan.dataset.hlId;
-    ctxMenu.innerHTML = '<div class="ctx-item danger" id="ctx-del-hl">🗑️ 移除螢光筆</div>';
-    ctxMenu.style.left = `${Math.min(window.innerWidth - 155, Math.max(12, clientX))}px`;
-    ctxMenu.style.top = `${Math.min(window.innerHeight - 60, Math.max(12, clientY))}px`;
+    ctxMenu.innerHTML = '<div class="ctx-item" id="ctx-anno-hl">✏️ 在此範圍添加批註</div><div class="ctx-item danger" id="ctx-del-hl">🗑️ 移除螢光筆</div>';
+    ctxMenu.style.left = `${Math.min(window.innerWidth - 175, Math.max(12, clientX))}px`;
+    ctxMenu.style.top = `${Math.min(window.innerHeight - 95, Math.max(12, clientY))}px`;
     ctxMenu.style.display = 'block';
+    document.getElementById('ctx-anno-hl').onclick = () => {
+      ctxMenu.style.display = 'none';
+      const c1 = hlSpan.closest('.annotatable');
+      const spans = c1 ? Array.from(c1.querySelectorAll(`.user-hl[data-hl-id="${hid}"]`)) : [hlSpan];
+      const info = buildSelInfoFromElements(spans[0] || hlSpan, spans[spans.length - 1] || hlSpan);
+      if (info) { pendingSel = info; openAnnoModal(null, info); }
+    };
     document.getElementById('ctx-del-hl').onclick = () => { ctxMenu.style.display = 'none'; deleteHighlight(hid); };
   }
 
