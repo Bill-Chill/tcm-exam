@@ -2290,7 +2290,13 @@
   }
 
   if (annoLinkSearch) {
-    annoLinkSearch.addEventListener('focus', renderLinkOptions);
+    annoLinkSearch.addEventListener('focus', () => {
+      if (!annoLinkSearch.value.trim() && pendingSel && pendingSel.text) {
+        annoLinkSearch.value = pendingSel.text.trim();
+        setTimeout(() => annoLinkSearch.select(), 0);
+      }
+      renderLinkOptions();
+    });
     annoLinkSearch.addEventListener('input', renderLinkOptions);
   }
   if (annoLinkList) {
