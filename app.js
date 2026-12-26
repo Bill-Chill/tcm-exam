@@ -150,6 +150,7 @@
       dailyDone: {},     // { taskId: 'YYYY-MM-DD' }
       restDays: {},      // { 'YYYY-MM-DD': true }
       highlights: [],    // [{ id, pageId, pageNum, text, prefix, suffix }]
+      dismissedMarks: {}, // { 'ch06:m0': true }
       cardEdits: {},     // { 'intro:ch01' or 'card:c01-1': {...} }
       studyTime: {},     // { chId: seconds }
       annotations: []
@@ -317,6 +318,7 @@
     merged.roundChecks = Object.assign({}, remoteSt.roundChecks, localSt.roundChecks);
     merged.dailyDone = Object.assign({}, remoteSt.dailyDone || {}, localSt.dailyDone || {});
     merged.restDays = Object.assign({}, remoteSt.restDays || {}, localSt.restDays || {});
+    merged.dismissedMarks = Object.assign({}, remoteSt.dismissedMarks || {}, localSt.dismissedMarks || {});
     merged.cardEdits = useRemoteNewer
       ? Object.assign({}, localSt.cardEdits || {}, remoteSt.cardEdits || {})
       : Object.assign({}, remoteSt.cardEdits || {}, localSt.cardEdits || {});
@@ -1774,6 +1776,19 @@
     document.querySelectorAll('.annotatable').forEach(container => {
       const pid = container.dataset.annoContainer;
       if (!pid) return;
+      const dismissed = state.dismissedMarks || {};
+      Array.from(container.querySelectorAll('mark')).forEach((mk, idx) => {
+        const mid = `${pid}:m${idx}`;
+        mk.dataset.presetMarkId = mid;
+        if (dismissed[mid]) {
+          const p = mk.parentNode;
+          if (p) {
+            while (mk.firstChild) p.insertBefore(mk.firstChild, mk);
+            p.removeChild(mk);
+            p.normalize();
+          }
+        }
+      });
       anchorListOnContainer(container, (state.highlights || []).filter(h => h.pageId === pid), 'user-hl', 'hlId');
       anchorListOnContainer(container, (state.annotations || []).filter(a => a.pageId === pid), 'user-anno', 'annoId');
     });
@@ -1793,23 +1808,26 @@
   const floatDelHlBtn = document.getElementById('float-del-hl-only');
 
   function getIntersectingMarkIds(range) {
-    const annoIds = new Set(), hlIds = new Set();
-    if (!range) return { annoIds: [], hlIds: [] };
+    const annoIds = new Set(), hlIds = new Set(), presetIds = new Set();
+    if (!range) return { annoIds: [], hlIds: [], presetIds: [] };
     const root = range.commonAncestorContainer.nodeType === 3
       ? range.commonAncestorContainer.parentElement
       : range.commonAncestorContainer;
     const scope = (root && root.closest('.annotatable')) || root;
-    if (!scope) return { annoIds: [], hlIds: [] };
+    if (!scope) return { annoIds: [], hlIds: [], presetIds: [] };
     scope.querySelectorAll('.user-anno[data-anno-id]').forEach(sp => {
       try { if (range.intersectsNode(sp)) annoIds.add(sp.dataset.annoId); } catch (e) {}
     });
     scope.querySelectorAll('.user-hl[data-hl-id]').forEach(sp => {
       try { if (range.intersectsNode(sp)) hlIds.add(sp.dataset.hlId); } catch (e) {}
     });
-    return { annoIds: Array.from(annoIds), hlIds: Array.from(hlIds) };
+    scope.querySelectorAll('mark[data-preset-mark-id]').forEach(mk => {
+      try { if (range.intersectsNode(mk)) presetIds.add(mk.dataset.presetMarkId); } catch (e) {}
+    });
+    return { annoIds: Array.from(annoIds), hlIds: Array.from(hlIds), presetIds: Array.from(presetIds) };
   }
 
-  function deleteMarksInSelection(annoIds, hlIds) {
+  function deleteMarksInSelection(annoIds, hlIds, presetIds = []) {
     (annoIds || []).forEach(id => {
       unwrapAnno(id);
       state.annotations = (state.annotations || []).filter(x => x.id !== id);
@@ -1818,6 +1836,13 @@
       unwrapHl(id);
       state.highlights = (state.highlights || []).filter(h => h.id !== id);
     });
+    if (presetIds && presetIds.length) {
+      state.dismissedMarks = state.dismissedMarks || {};
+      presetIds.forEach(mid => {
+        unwrapBySelector(`mark[data-preset-mark-id="${mid}"]`);
+        state.dismissedMarks[mid] = true;
+      });
+    }
     refreshAdjacentTints();
     saveState(true);
     renderAnnoDrawer();
@@ -1829,7 +1854,7 @@
   if (floatDelMain) {
     floatDelMain.addEventListener('click', e => {
       e.stopPropagation();
-      deleteMarksInSelection(pendingMarkHits.annoIds, pendingMarkHits.hlIds);
+      deleteMarksInSelection(pendingMarkHits.annoIds, pendingMarkHits.hlIds, pendingMarkHits.presetIds);
     });
   }
   if (floatDelArrow) {
@@ -1841,13 +1866,13 @@
   if (floatDelAnnoBtn) {
     floatDelAnnoBtn.addEventListener('click', e => {
       e.stopPropagation();
-      deleteMarksInSelection(pendingMarkHits.annoIds, []);
+      deleteMarksInSelection(pendingMarkHits.annoIds, [], []);
     });
   }
   if (floatDelHlBtn) {
     floatDelHlBtn.addEventListener('click', e => {
       e.stopPropagation();
-      deleteMarksInSelection([], pendingMarkHits.hlIds);
+      deleteMarksInSelection([], pendingMarkHits.hlIds, pendingMarkHits.presetIds);
     });
   }
   document.addEventListener('click', e => {
@@ -1875,7 +1900,7 @@
     pendingSel = info;
     pendingMarkHits = getIntersectingMarkIds(info.range);
     const hasA = pendingMarkHits.annoIds.length > 0;
-    const hasH = pendingMarkHits.hlIds.length > 0;
+    const hasH = (pendingMarkHits.hlIds.length + (pendingMarkHits.presetIds ? pendingMarkHits.presetIds.length : 0)) > 0;
     if (floatDelMenu) floatDelMenu.classList.remove('open');
     if (floatDelGroup) {
       if (hasA && hasH) {
@@ -1952,6 +1977,23 @@
     window.getSelection().removeAllRanges();
   });
 
+  function dismissPresetMark(mid) {
+    unwrapBySelector(`mark[data-preset-mark-id="${mid}"]`);
+    state.dismissedMarks = state.dismissedMarks || {};
+    state.dismissedMarks[mid] = true;
+    refreshAdjacentTints();
+    saveState(true);
+  }
+
+  function showPresetMarkMenu(markEl, clientX, clientY) {
+    const mid = markEl.dataset.presetMarkId;
+    ctxMenu.innerHTML = '<div class="ctx-item danger" id="ctx-del-hl">🗑️ 移除螢光筆</div>';
+    ctxMenu.style.left = `${Math.min(window.innerWidth - 155, Math.max(12, clientX))}px`;
+    ctxMenu.style.top = `${Math.min(window.innerHeight - 60, Math.max(12, clientY))}px`;
+    ctxMenu.style.display = 'block';
+    document.getElementById('ctx-del-hl').onclick = () => { ctxMenu.style.display = 'none'; dismissPresetMark(mid); };
+  }
+
   function showHlMenu(hlSpan, clientX, clientY) {
     const hid = hlSpan.dataset.hlId;
     ctxMenu.innerHTML = '<div class="ctx-item danger" id="ctx-del-hl">🗑️ 移除螢光筆</div>';
@@ -1966,7 +2008,7 @@
     if (sel) {
       e.preventDefault(); pendingSel = sel;
       const hits = getIntersectingMarkIds(sel.range);
-      const hasA = hits.annoIds.length > 0, hasH = hits.hlIds.length > 0;
+      const hasA = hits.annoIds.length > 0, hasH = (hits.hlIds.length + hits.presetIds.length) > 0;
       let extraDel = '';
       if (hasA && hasH) {
         extraDel = '<div class="ctx-item danger" id="ctx-del-all">🗑️ 全部刪除</div><div class="ctx-item danger" id="ctx-del-a">🗑️ 刪除標註</div><div class="ctx-item danger" id="ctx-del-h">🗑️ 刪除螢光筆</div>';
@@ -1983,11 +2025,11 @@
       document.getElementById('ctx-add').onclick = () => { ctxMenu.style.display = 'none'; openAnnoModal(null, pendingSel); };
       document.getElementById('ctx-copy').onclick = () => { ctxMenu.style.display = 'none'; copyTextReliable(pendingSel.text); };
       const bAll = document.getElementById('ctx-del-all');
-      if (bAll) bAll.onclick = () => { ctxMenu.style.display = 'none'; deleteMarksInSelection(hits.annoIds, hits.hlIds); };
+      if (bAll) bAll.onclick = () => { ctxMenu.style.display = 'none'; deleteMarksInSelection(hits.annoIds, hits.hlIds, hits.presetIds); };
       const bA = document.getElementById('ctx-del-a');
-      if (bA) bA.onclick = () => { ctxMenu.style.display = 'none'; deleteMarksInSelection(hits.annoIds, []); };
+      if (bA) bA.onclick = () => { ctxMenu.style.display = 'none'; deleteMarksInSelection(hits.annoIds, [], []); };
       const bH = document.getElementById('ctx-del-h');
-      if (bH) bH.onclick = () => { ctxMenu.style.display = 'none'; deleteMarksInSelection([], hits.hlIds); };
+      if (bH) bH.onclick = () => { ctxMenu.style.display = 'none'; deleteMarksInSelection([], hits.hlIds, hits.presetIds); };
     } else if (sp) {
       e.preventDefault(); const aid = sp.dataset.annoId;
       ctxMenu.innerHTML = '<div class="ctx-item" id="ctx-edit">✏️ 編輯批註</div><div class="ctx-item danger" id="ctx-del">🗑️ 刪除批註</div>';
@@ -1999,6 +2041,9 @@
     } else if (hl) {
       e.preventDefault();
       showHlMenu(hl, e.clientX, e.clientY);
+    } else if (e.target.closest('mark[data-preset-mark-id]')) {
+      e.preventDefault();
+      showPresetMarkMenu(e.target.closest('mark[data-preset-mark-id]'), e.clientX, e.clientY);
     } else ctxMenu.style.display = 'none';
   });
   let tooltipHideTimer = null, activeTooltipAnnoId = null;
@@ -2073,6 +2118,12 @@
     if (hl && !window.getSelection().toString()) {
       const r = hl.getBoundingClientRect();
       showHlMenu(hl, r.left, r.bottom + 6);
+      return;
+    }
+    const pm = e.target.closest('mark[data-preset-mark-id]');
+    if (pm && !window.getSelection().toString()) {
+      const r = pm.getBoundingClientRect();
+      showPresetMarkMenu(pm, r.left, r.bottom + 6);
       return;
     }
     if (!e.target.closest('#anno-tooltip')) {
