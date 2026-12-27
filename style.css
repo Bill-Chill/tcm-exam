@@ -406,9 +406,58 @@ body.focus-fullscreen #btn-exit-fullscreen { display: inline-flex; align-items: 
 /* GitHub Pages Inline Content Editor & Loading State */
 .btn-block-act.edit-act { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
 .btn-block-act.edit-act:hover { background: #fde68a; border-color: #f59e0b; }
-.edit-modal-box { max-width: 680px !important; }
-.edit-modal-box textarea { min-height: 76px; font-family: inherit; line-height: 1.55; }
-.edit-modal-box textarea.tall { min-height: 115px; }
+.edit-modal-box {
+  max-width: min(1320px, 96vw) !important;
+  width: min(1320px, 96vw);
+  max-height: 92vh !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden !important;
+}
+.edit-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  margin-top: 4px;
+}
+.edit-form-pane {
+  overflow-y: auto;
+  padding-right: 6px;
+}
+.edit-preview-pane {
+  overflow-y: auto;
+  background: #faf9f6;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.edit-preview-head {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--purple);
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--border);
+}
+#edit-live-preview .k-card { margin-bottom: 0; box-shadow: none; }
+#edit-live-preview .zero-intro { margin-bottom: 0; }
+.edit-modal-box textarea {
+  min-height: 72px;
+  font-family: inherit;
+  line-height: 1.58;
+  overflow-y: hidden;
+  resize: vertical;
+  transition: border-color 0.15s;
+}
+.edit-modal-box textarea.tall { min-height: 96px; }
+@media (max-width: 899px) {
+  .edit-modal-box { width: 96vw; max-height: 94vh !important; }
+  .edit-split { grid-template-columns: 1fr; overflow-y: auto; }
+  .edit-form-pane, .edit-preview-pane { overflow-y: visible; padding-right: 0; }
+}
 .edit-hint { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
 .gh-edit-badge {
   display: inline-flex; align-items: center; gap: 4px;

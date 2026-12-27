@@ -2562,9 +2562,67 @@
   const editModal = document.getElementById('content-edit-modal');
   const editTitleEl = document.getElementById('edit-modal-title');
   const editFieldsWrap = document.getElementById('edit-fields-wrap');
+  const editLivePreview = document.getElementById('edit-live-preview');
   const editResetBtn = document.getElementById('edit-reset-btn');
   const editSaveBtn = document.getElementById('edit-save-btn');
-  let activeEditTarget = null; // { mode: 'intro'|'card', chId, cardId }
+  let activeEditTarget = null; // { mode: 'intro'|'card'|'cheatsheet', chId, cardId }
+
+  function autoGrowTextarea(ta) {
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = Math.max(72, ta.scrollHeight + 4) + 'px';
+  }
+
+  function autoGrowAllEditTextareas() {
+    if (!editFieldsWrap) return;
+    editFieldsWrap.querySelectorAll('textarea').forEach(autoGrowTextarea);
+  }
+
+  function renderEditLivePreview() {
+    if (!editLivePreview || !activeEditTarget) return;
+    if (activeEditTarget.mode === 'cheatsheet') {
+      const el = document.getElementById('ed-cheatsheet');
+      editLivePreview.innerHTML = el ? el.value : '';
+      return;
+    }
+    if (activeEditTarget.mode === 'intro') {
+      const el = document.getElementById('ed-intro');
+      const val = el ? el.value.trim() : '';
+      editLivePreview.innerHTML = `
+        <div class="zero-intro">
+          <div class="zero-intro-head"><strong>🧭 零基礎導讀：</strong></div>
+          <div>${mdInlineToHtml(val)}</div>
+        </div>
+      `;
+      return;
+    }
+    if (activeEditTarget.mode === 'card') {
+      const g = id => { const x = document.getElementById(id); return x ? x.value.trim() : ''; };
+      const title = g('ed-title');
+      const formula = g('ed-formula');
+      const plain = g('ed-plain');
+      const orig = g('ed-orig');
+      const herbs = g('ed-herbs');
+      const trap = g('ed-trap');
+      editLivePreview.innerHTML = `
+        <div class="k-card">
+          <div class="k-head"><div><h3>${escapeHtmlText(title || '未命名卡片')}</h3></div></div>
+          <div class="formula-strip">🎯 秒殺公式：${mdInlineToHtml(formula)}</div>
+          <div class="plain-box"><strong>💡 零基礎白話病機：</strong>${mdInlineToHtml(plain)}</div>
+          ${orig ? `<div class="orig-box"><strong>📜 完整古文原文與題眼：</strong><br>${mdInlineToHtml(orig)}</div>` : ''}
+          ${herbs ? `<div class="herbs-box">${mdInlineToHtml(herbs)}</div>` : ''}
+          ${trap ? `<div class="trap-box"><strong>⚠️ 國考高頻陷阱：</strong>${mdInlineToHtml(trap)}</div>` : ''}
+        </div>
+      `;
+    }
+  }
+
+  if (editFieldsWrap) {
+    editFieldsWrap.addEventListener('input', e => {
+      if (e.target && e.target.tagName === 'TEXTAREA') autoGrowTextarea(e.target);
+      renderEditLivePreview();
+    });
+  }
 
   function utf8ToBase64(str) {
     const bytes = new TextEncoder().encode(str);
@@ -2629,6 +2687,8 @@
       document.getElementById('ed-cheatsheet').value = curHtml;
       editResetBtn.style.display = state.cardEdits['cheatsheet'] ? 'inline-flex' : 'none';
       editModal.classList.add('open');
+      renderEditLivePreview();
+      requestAnimationFrame(autoGrowAllEditTextareas);
       return;
     }
     const chId = parts[1];
@@ -2674,6 +2734,8 @@
       editResetBtn.style.display = state.cardEdits['card:' + cardId] ? 'inline-flex' : 'none';
     }
     editModal.classList.add('open');
+    renderEditLivePreview();
+    requestAnimationFrame(autoGrowAllEditTextareas);
   }
 
   document.addEventListener('click', (e) => {

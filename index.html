@@ -11,7 +11,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
   <title>中醫國考 零基礎至6月中通關全系統</title>
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <div id="top-progress"></div>
@@ -115,8 +115,16 @@
   <div class="modal-bg" id="content-edit-modal">
     <div class="modal-box edit-modal-box">
       <h3 id="edit-modal-title">✏️ 編輯講義內文</h3>
-      <div class="edit-hint">儲存後會立即更新畫面並同步至雲端；若已設定 GitHub Token 與倉庫，會自動提交回 chapters/ 對應的 Markdown 檔。</div>
-      <div id="edit-fields-wrap"></div>
+      <div class="edit-hint">輸入框會隨內容自動撐高，右側即時顯示 HTML 排版預覽；儲存後會同步至雲端並提交回 GitHub。</div>
+      <div class="edit-split">
+        <div class="edit-form-pane">
+          <div id="edit-fields-wrap"></div>
+        </div>
+        <div class="edit-preview-pane">
+          <div class="edit-preview-head">👁️ 即時 HTML 排版預覽</div>
+          <div id="edit-live-preview"></div>
+        </div>
+      </div>
       <div class="modal-actions">
         <button class="btn-tool" id="edit-reset-btn" type="button" style="color:#b45309;margin-right:auto;">↩ 還原預設</button>
         <button class="btn-tool" id="edit-cancel-btn" type="button">取消</button>
@@ -167,6 +175,6 @@
     <div class="drawer-body" id="anno-drawer-body"></div>
   </aside>
 
-  <script src="app.js?v=28"></script>
+  <script src="app.js?v=29"></script>
 </body>
 </html>
