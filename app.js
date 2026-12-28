@@ -1400,18 +1400,6 @@
     if (e.key === 'ArrowLeft') goToPage(state.currentPage - 1);
     if (e.key === 'ArrowRight') goToPage(state.currentPage + 1);
   });
-  let tx = 0, ty = 0;
-  document.addEventListener('touchstart', e => { if (e.touches.length === 1) { tx = e.touches[0].clientX; ty = e.touches[0].clientY; } }, { passive: true });
-  document.addEventListener('touchend', e => {
-    if (e.changedTouches.length === 1) {
-      const dx = e.changedTouches[0].clientX - tx, dy = Math.abs(e.changedTouches[0].clientY - ty);
-      if (Math.abs(dx) > 70 && dy < 45 && !window.getSelection().toString()) {
-        if (dx < 0) goToPage(state.currentPage + 1);
-        else goToPage(state.currentPage - 1);
-      }
-    }
-  }, { passive: true });
-
   // Global Search across all 26 chapters!
   const searchInput = document.getElementById('global-search');
   const searchBox = document.getElementById('search-results');
@@ -1969,11 +1957,11 @@
     floatBar.style.bottom = 'auto';
     floatBar.style.left = `${Math.min(window.innerWidth - bw - 8, Math.max(8, rect.left + rect.width / 2 - bw / 2))}px`;
     if (useTouchPos) {
-      // On iPad/Android: upper-half selection places bar right above selection; lower-half places bar right below selection
+      // On iPad/Android: leave clearance for native blue teardrop selection handles
       if (isUpperHalf) {
-        floatBar.style.top = `${Math.max(52, rect.top - 48)}px`;
+        floatBar.style.top = `${Math.max(52, rect.top - 56)}px`;
       } else {
-        floatBar.style.top = `${Math.min(window.innerHeight - 105, rect.bottom + 14)}px`;
+        floatBar.style.top = `${Math.min(window.innerHeight - 62, rect.bottom + 48)}px`;
       }
     } else {
       floatBar.style.top = `${Math.max(52, rect.top - 44)}px`;
@@ -2078,6 +2066,7 @@
   document.addEventListener('contextmenu', e => {
     const sp = e.target.closest('.user-anno'), hl = e.target.closest('.user-hl'), sel = getSelInfo();
     if (sel) {
+      if (isTouchMode()) return;
       e.preventDefault(); pendingSel = sel;
       const hits = getIntersectingMarkIds(sel.range);
       const hasA = hits.annoIds.length > 0, hasH = (hits.hlIds.length + hits.presetIds.length) > 0;
@@ -2104,10 +2093,11 @@
       if (bH) bH.onclick = () => { ctxMenu.style.display = 'none'; deleteMarksInSelection([], hits.hlIds, hits.presetIds); };
     } else if (sp) {
       e.preventDefault(); const aid = sp.dataset.annoId;
-      ctxMenu.innerHTML = '<div class="ctx-item" id="ctx-edit">✏️ 編輯批註</div><div class="ctx-item danger" id="ctx-del">🗑️ 刪除批註</div>';
-      ctxMenu.style.left = `${Math.min(window.innerWidth - 155, e.clientX)}px`;
-      ctxMenu.style.top = `${Math.min(window.innerHeight - 90, e.clientY)}px`;
+      ctxMenu.innerHTML = '<div class="ctx-item" id="ctx-anno-to-hl">🖍️ 在此範圍加螢光筆</div><div class="ctx-item" id="ctx-edit">✏️ 編輯批註</div><div class="ctx-item danger" id="ctx-del">🗑️ 刪除批註</div>';
+      ctxMenu.style.left = `${Math.min(window.innerWidth - 175, e.clientX)}px`;
+      ctxMenu.style.top = `${Math.min(window.innerHeight - 130, e.clientY)}px`;
       ctxMenu.style.display = 'block';
+      document.getElementById('ctx-anno-to-hl').onclick = () => { ctxMenu.style.display = 'none'; addHighlightForAnnoId(aid); };
       document.getElementById('ctx-edit').onclick = () => { ctxMenu.style.display = 'none'; openAnnoModal(aid, null); };
       document.getElementById('ctx-del').onclick = () => { ctxMenu.style.display = 'none'; deleteAnno(aid); };
     } else if (hl) {
@@ -2162,6 +2152,15 @@
         tooltip.appendChild(lkWrap);
       }
     }
+    const actWrap = document.createElement('div');
+    actWrap.className = 'tt-links';
+    const hlBtn = document.createElement('button');
+    hlBtn.type = 'button';
+    hlBtn.className = 'tt-link-pill';
+    hlBtn.dataset.hlFromAnno = a.id;
+    hlBtn.textContent = '🖍️ 在此範圍加螢光筆';
+    actWrap.appendChild(hlBtn);
+    tooltip.appendChild(actWrap);
 
     tooltip.style.display = 'block';
     const rect = spanEl.getBoundingClientRect();
@@ -2213,8 +2212,30 @@
   });
   tooltip.addEventListener('mouseenter', () => clearTimeout(tooltipHideTimer));
   tooltip.addEventListener('mouseleave', () => scheduleTooltipHide());
+  function addHighlightForAnnoId(aid) {
+    if (!aid) return;
+    const spans = Array.from(document.querySelectorAll(`.user-anno[data-anno-id="${aid}"]`));
+    if (!spans.length) return;
+    const info = buildSelInfoFromElements(spans[0], spans[spans.length - 1]);
+    if (info) {
+      addPureHighlight(info);
+      copyToast.textContent = '🖍️ 已在此批註範圍加上螢光筆';
+      copyToast.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { copyToast.style.display = 'none'; }, 1800);
+    }
+  }
+
   tooltip.addEventListener('click', (e) => {
     e.stopPropagation();
+    const hlFromBtn = e.target.closest('[data-hl-from-anno]');
+    if (hlFromBtn) {
+      clearTimeout(tooltipHideTimer);
+      tooltip.style.display = 'none';
+      activeTooltipAnnoId = null;
+      addHighlightForAnnoId(hlFromBtn.dataset.hlFromAnno);
+      return;
+    }
     const lkBtn = e.target.closest('[data-jump-linked-anno]');
     if (lkBtn) {
       clearTimeout(tooltipHideTimer);
